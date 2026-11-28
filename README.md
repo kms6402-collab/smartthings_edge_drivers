@@ -5,7 +5,9 @@
 ## 바로 설치
 
 <!-- ST_INSTALL_START -->
-> 설치 버튼 준비 중입니다. (채널 배포 후 자동으로 버튼이 표시됩니다)
+[![SmartThings에 설치](https://img.shields.io/badge/SmartThings-%EB%93%9C%EB%9D%BC%EC%9D%B4%EB%B2%84%20%EC%84%A4%EC%B9%98-15BFFF?style=for-the-badge&logo=smartthings&logoColor=white)](https://bestow-regional.api.smartthings.com/invite/Nxlw67Env2AR)
+
+설치 링크: https://bestow-regional.api.smartthings.com/invite/Nxlw67Env2AR
 <!-- ST_INSTALL_END -->
 
 1. 위 **SmartThings에 설치** 버튼(초대 링크)을 엽니다.

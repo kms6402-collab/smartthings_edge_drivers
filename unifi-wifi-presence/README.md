@@ -6,7 +6,9 @@ UniFi 공유기(컨트롤러)에 **등록한 단말(MAC)이 접속되어 있으�
 ## 바로 설치
 
 <!-- ST_INSTALL_START -->
-> 설치 버튼 준비 중입니다. (채널 배포 후 자동으로 버튼이 표시됩니다)
+[![SmartThings에 설치](https://img.shields.io/badge/SmartThings-%EB%93%9C%EB%9D%BC%EC%9D%B4%EB%B2%84%20%EC%84%A4%EC%B9%98-15BFFF?style=for-the-badge&logo=smartthings&logoColor=white)](https://bestow-regional.api.smartthings.com/invite/Nxlw67Env2AR)
+
+설치 링크: https://bestow-regional.api.smartthings.com/invite/Nxlw67Env2AR
 <!-- ST_INSTALL_END -->
 
 링크를 열고 허브를 채널에 가입(Enroll)한 뒤 **UniFi WiFi Presence** 드라이버를 Install 하세요. 이후 아래 [1. UniFi 쪽 준비](#1-unifi-쪽-준비)와 [3. 장치 추가 및 설정](#3-장치-추가-및-설정)을 따르면 됩니다. (CLI로 직접 설치하려면 2번 참고)
