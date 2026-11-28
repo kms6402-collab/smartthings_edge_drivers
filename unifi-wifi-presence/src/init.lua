@@ -24,6 +24,8 @@ local sessions = {}   -- [parent.id] = { cookie=, csrf= }
 local siteIds  = {}   -- [parent.id] = integration API site id
 local useClassicWithKey = {} -- [parent.id] = true (integration API 미지원 시)
 local polling  = {}   -- [parent.id] = true (중복 조회 방지)
+local fail_count = {}      -- [parent.id] = 연속 실패 횟수
+local children_online = {} -- [parent.id] = true (자식 장치 온라인 동기화 완료)
 
 ---------------------------------------------------------------------------
 -- 유틸
@@ -342,11 +344,28 @@ local function poll(driver, parent)
 
   if not found then
     -- 실패 시 재실 상태를 바꾸지 않음 (오탐 '외출' 방지)
-    log.error("[UniFi] 조회 실패: " .. tostring(err))
-    parent:offline()
+    fail_count[parent.id] = (fail_count[parent.id] or 0) + 1
+    log.error(string.format("[UniFi] 조회 실패(%d회 연속): %s", fail_count[parent.id], tostring(err)))
+    -- 일시적인 오류로 장치가 오프라인이 되지 않도록 연속 3회 실패 시에만 오프라인 처리
+    if fail_count[parent.id] >= 3 then
+      parent:offline()
+      children_online[parent.id] = nil
+    end
     return
   end
+  fail_count[parent.id] = 0
   parent:online()
+  -- 부모가 오프라인이 되면 플랫폼이 자식도 오프라인으로 만들지만,
+  -- 부모가 복구될 때 자식은 자동 복구되지 않으므로 직접 온라인 처리
+  if not children_online[parent.id] then
+    for _, d in ipairs(driver:get_devices()) do
+      if d.parent_device_id == parent.id then
+        d:online()
+        log.info("[UniFi] 온라인 복구: " .. tostring(d.label))
+      end
+    end
+    children_online[parent.id] = true
+  end
 
   local now = os.time()
   local away_delay = pref(parent, "awayDelay", 300)
@@ -398,6 +417,8 @@ local function reset_runtime(parent)
   sessions[parent.id] = nil
   siteIds[parent.id] = nil
   useClassicWithKey[parent.id] = nil
+  fail_count[parent.id] = nil
+  children_online[parent.id] = nil
 end
 
 ---------------------------------------------------------------------------
