@@ -1,10 +1,15 @@
 name: unifi-presence
 components:
-  - id: main
-    capabilities:
-      - id: presenceSensor
-        version: 1
-      - id: refresh
-        version: 1
-    categories:
-      - name: PresenceSensor
+- id: main
+  capabilities:
+  - id: prepareclever10969.unifiPresenceStatus
+    version: 1
+  - id: presenceSensor
+    version: 1
+  - id: refresh
+    version: 1
+  categories:
+  - name: PresenceSensor
+metadata:
+  mnmn: SmartThingsCommunity
+  vid: 8a71e60d-631a-34dc-a632-e2579df2a6d1

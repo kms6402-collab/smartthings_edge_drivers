@@ -1,2 +1,2 @@
 -- 자동 생성 파일 (.github/scripts/setup_custom.sh)
-return { presence_cap = nil }
+return { presence_cap = "prepareclever10969.unifiPresenceStatus" }
