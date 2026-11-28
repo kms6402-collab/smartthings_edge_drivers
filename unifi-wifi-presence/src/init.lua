@@ -8,7 +8,7 @@ local log          = require "log"
 local json         = require "st.json"
 local cosock       = require "cosock"
 local ltn12        = require "ltn12"
-local VERSION      = require "version"
+local VERSION      = require "unifi_presence_version"
 
 local https = cosock.asyncify "ssl.https"
 local http  = cosock.asyncify "socket.http"
@@ -29,7 +29,7 @@ local timers     = {}  -- [parent.id] = timer
 local sessions   = {}  -- [parent.id] = { cookie=, csrf= }
 local siteIds    = {}  -- [parent.id] = integration API site id
 local useClassicWithKey = {} -- [parent.id] = true (integration API 미지원 시)
-local polling    = {}  -- [parent.id] = true (중복 조회 방지)
+local polling    = {}  -- [parent.id] = 조회 시작 시각 (중복 조회 방지)
 local fail_count = {}  -- [parent.id] = 연속 실패 횟수
 local first_fail = {}  -- [parent.id] = 연속 실패가 시작된 시각
 
@@ -117,19 +117,32 @@ local function short_mac(m) return m:sub(-8) end   -- "dd:ee:ff"
 --   bridge_cap : 컨트롤러용   (summary, connection, devices, lastEvent, recent)
 ---------------------------------------------------------------------------
 local status_cap, bridge_cap = nil, nil
+local CUSTOM_IDS = {}
 do
   local ok, ids = pcall(require, "custom_ids")
-  local function load_cap(id)
-    if not id then return nil end
-    local ok2, cap = pcall(function() return capabilities[id] end)
-    if ok2 and cap then return cap end
-    log.warn("[UniFi] 커스텀 capability 로드 실패: " .. tostring(id))
+  if ok and type(ids) == "table" then CUSTOM_IDS = ids end
+end
+
+-- 커스텀 capability 는 드라이버 실행 중(코루틴 안)에 불러와야 정의를 제대로 받는다.
+-- 정의를 못 받으면 라이브러리가 빈 껍데기(placeholder)를 돌려주므로, 속성이 실제로 있는지 확인한다.
+local function load_cap(id, probe_attr)
+  if not id then return nil end
+  local ok, cap = pcall(function() return capabilities[id] end)
+  if not ok or not cap then
+    log.error("[UniFi] 커스텀 capability 로드 실패: " .. tostring(id) .. " " .. tostring(cap))
     return nil
   end
-  if ok and type(ids) == "table" then
-    status_cap = load_cap(ids.presence_cap)
-    bridge_cap = load_cap(ids.bridge_cap)
+  local ok2, attr = pcall(function() return cap[probe_attr] end)
+  if not ok2 or type(attr) ~= "table" then
+    log.error(string.format("[UniFi] 커스텀 capability 정의 없음: %s (%s)", id, tostring(attr)))
+    return nil
   end
+  return cap
+end
+
+local function ensure_caps()
+  if not status_cap then status_cap = load_cap(CUSTOM_IDS.presence_cap, "presence") end
+  if not bridge_cap then bridge_cap = load_cap(CUSTOM_IDS.bridge_cap, "connection") end
 end
 
 local LIMITS = { summary = 100, connection = 200, devices = 500, lastEvent = 200, recent = 500, lastChanged = 100 }
@@ -525,8 +538,14 @@ local function finish_round(driver, parent, results, reason)
 end
 
 local function poll(driver, parent)
-  if polling[parent.id] then return end
-  polling[parent.id] = true
+  ensure_caps()
+  if polling[parent.id] and (os.time() - polling[parent.id]) < 60 then
+    log.debug("[UniFi] 이전 조회 진행 중 → 건너뜀")
+    return
+  elseif polling[parent.id] then
+    log.warn("[UniFi] 이전 조회가 60초 넘게 끝나지 않음 → 새로 조회")
+  end
+  polling[parent.id] = os.time()
   tz_offset_hours = tonumber(pref(parent, "tzOffset", 9)) or 9
 
   local ok, found, err, info = pcall(fetch_clients, parent)
@@ -667,6 +686,7 @@ local function discovery_handler(driver, _, should_continue)
 end
 
 local function device_added(driver, device)
+  ensure_caps()
   device:online()
   if is_child(device) then
     if current_presence(device) == nil then
@@ -676,6 +696,7 @@ local function device_added(driver, device)
 end
 
 local function device_init(driver, device)
+  ensure_caps()
   device:online()
   if is_child(device) then
     -- 표준 값과 화면 표시값이 어긋나 있으면 맞춤
@@ -683,7 +704,8 @@ local function device_init(driver, device)
     set_presence(device, p == "present", "드라이버 시작 시 보정")
     return
   end
-  log.info(string.format("[UniFi] 컨트롤러 시작 (드라이버 v%s)", VERSION))
+  log.info(string.format("[UniFi] 컨트롤러 시작 (드라이버 v%s, 재실표시=%s, 컨트롤러표시=%s)",
+    VERSION, tostring(status_cap ~= nil), tostring(bridge_cap ~= nil)))
   set_connection(device, "조회 대기 중 (v" .. VERSION .. ")")
   emit_text(device, bridge_cap, "recent", render_history(device))
   ensure_online(driver, device)
@@ -746,6 +768,5 @@ local unifi_driver = Driver("unifi-wifi-presence", {
   },
 })
 
-log.info(string.format("UniFi WiFi Presence driver v%s started (status_cap=%s, bridge_cap=%s)",
-  VERSION, tostring(status_cap ~= nil), tostring(bridge_cap ~= nil)))
+log.info(string.format("UniFi WiFi Presence driver v%s started", VERSION))
 unifi_driver:run()
