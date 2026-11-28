@@ -25,7 +25,7 @@ local siteIds  = {}   -- [parent.id] = integration API site id
 local useClassicWithKey = {} -- [parent.id] = true (integration API 미지원 시)
 local polling  = {}   -- [parent.id] = true (중복 조회 방지)
 local fail_count = {}      -- [parent.id] = 연속 실패 횟수
-local children_online = {} -- [parent.id] = true (자식 장치 온라인 동기화 완료)
+local children_online = {} -- [parent.id] = 마지막으로 온라인 처리한 시각
 
 ---------------------------------------------------------------------------
 -- 유틸
@@ -128,11 +128,41 @@ local function set_presence(device, present)
                              or capabilities.presenceSensor.presence.not_present())
 
   -- 앱 표시 + 기록(History) : "재실 감지됨" / "외출 감지됨"
+  local text = label .. " · " .. when
+  device:set_field("last_change_text", text, { persist = true })
+  device:set_field("shown_error", nil)
   if status_cap then
     pcall(function()
       device:emit_event(status_cap.presence(present and "present" or "away"))
-      device:emit_event(status_cap.lastChanged(label .. " · " .. when))
+      device:emit_event(status_cap.lastChanged(text))
     end)
+  end
+end
+
+-- UTF-8 문자 단위로 자르기 (lastChanged 최대 100자)
+local function utf8_cut(s, n)
+  local ok, pos = pcall(utf8.offset, s, n + 1)
+  if ok and pos then return s:sub(1, pos - 1) end
+  return s
+end
+
+-- 조회 실패 원인을 재실 장치 상세 화면('최근 변경')에 표시
+local function show_error(device, msg)
+  if not status_cap then return end
+  if device:get_field("shown_error") == msg then return end
+  device:set_field("shown_error", msg)
+  pcall(function()
+    device:emit_event(status_cap.lastChanged(utf8_cut("⚠ 조회 실패: " .. msg, 100)))
+  end)
+end
+
+-- 오류가 해결되면 원래 '최근 변경' 문구로 되돌리기
+local function clear_error(device)
+  if not device:get_field("shown_error") then return end
+  device:set_field("shown_error", nil)
+  local text = device:get_field("last_change_text")
+  if status_cap and text then
+    pcall(function() device:emit_event(status_cap.lastChanged(text)) end)
   end
 end
 
@@ -181,9 +211,10 @@ local function login(device)
     password = pref(device, "password", ""),
     remember = true,
   })
-  local code, _, hdr = request("POST", url, {}, body)
+  local code, resp, hdr = request("POST", url, {}, body)
+  if code == nil then return false, resp end   -- 연결 자체 실패 (describe 에서 설명)
   if code ~= 200 then
-    return false, "login failed (HTTP " .. tostring(code) .. ")"
+    return false, "로그인 실패(HTTP " .. tostring(code) .. ") - 아이디/비밀번호/컨트롤러 종류 확인"
   end
   local sc = hdr["set-cookie"] or ""
   local parts = {}
@@ -207,7 +238,7 @@ local function fetch_classic(device, headers)
     and ("/proxy/network/api/s/" .. site .. "/stat/sta")
     or  ("/api/s/" .. site .. "/stat/sta")
   local code, body = request("GET", base_url(device) .. path, headers)
-  if code ~= 200 then return nil, code end
+  if code ~= 200 then return nil, code or body end
   local obj = decode(body)
   if not obj or type(obj.data) ~= "table" then return nil, "bad json" end
   local found = {}
@@ -226,7 +257,7 @@ local function fetch_integration(device)
 
   if not siteIds[device.id] then
     local code, body = request("GET", base .. "/sites?limit=200", hdr)
-    if code ~= 200 then return nil, code end
+    if code ~= 200 then return nil, code or body end
     local obj = decode(body)
     if not obj or type(obj.data) ~= "table" or #obj.data == 0 then return nil, "no site" end
     local want = pref(device, "site", "default")
@@ -243,7 +274,7 @@ local function fetch_integration(device)
     local code, body = request("GET", url, hdr)
     if code ~= 200 then
       if code == 404 or code == 400 then siteIds[device.id] = nil end
-      return nil, code
+      return nil, code or body
     end
     local obj = decode(body)
     if not obj or type(obj.data) ~= "table" then return nil, "bad json" end
@@ -258,29 +289,48 @@ local function fetch_integration(device)
   return found
 end
 
+-- 오류 코드를 사람이 읽을 수 있는 설명으로
+local function describe(err)
+  if type(err) == "number" then
+    if err == 401 or err == 403 then return "인증 실패(HTTP " .. err .. ") - API 키/계정 확인" end
+    if err == 404 then return "주소 없음(HTTP 404) - 컨트롤러 종류/포트/사이트 확인" end
+    return "HTTP " .. err
+  end
+  local s = tostring(err)
+  if s:find("timeout") then return "응답 없음(timeout) - IP/포트 확인" end
+  if s:find("refused") then return "연결 거부 - 포트 확인 (UniFi OS=443, 구형=8443)" end
+  if s:find("unreachable") or s:find("no route") then return "네트워크 도달 불가 - IP 확인" end
+  return s
+end
+
 -- 접속 중인 MAC 목록 가져오기
 local function fetch_clients(device)
   local auth = pref(device, "authType", "apikey")
 
   if auth == "apikey" then
-    if pref(device, "apiKey", "") == "" then return nil, "API 키가 비어 있습니다" end
+    if pref(device, "apiKey", "") == "" then return nil, "API 키가 비어 있습니다 (컨트롤러 설정)" end
+    local ierr
     if not useClassicWithKey[device.id] then
       local found, err = fetch_integration(device)
       if found then return found end
-      if err == 401 or err == 403 then return nil, "API 키 인증 실패 (HTTP " .. err .. ")" end
+      ierr = err
+      if err == 401 or err == 403 then return nil, "API 키 " .. describe(err) end
       log.warn("[UniFi] integration API 실패(" .. tostring(err) .. "), 클래식 API로 재시도")
     end
     local found, err = fetch_classic(device, { ["X-API-KEY"] = pref(device, "apiKey", "") })
-    if found then useClassicWithKey[device.id] = true end
-    return found, err
+    if found then useClassicWithKey[device.id] = true; return found end
+    if ierr ~= nil and describe(ierr) ~= describe(err) then
+      return nil, string.format("integration: %s / classic: %s", describe(ierr), describe(err))
+    end
+    return nil, describe(err)
   end
 
   -- 아이디/비밀번호 방식
-  if pref(device, "username", "") == "" then return nil, "아이디가 비어 있습니다" end
+  if pref(device, "username", "") == "" then return nil, "아이디가 비어 있습니다 (컨트롤러 설정)" end
   for attempt = 1, 2 do
     if not sessions[device.id] then
       local ok, err = login(device)
-      if not ok then return nil, err end
+      if not ok then return nil, describe(err) end
     end
     local s = sessions[device.id]
     local hdr = { ["Cookie"] = s.cookie }
@@ -290,7 +340,7 @@ local function fetch_clients(device)
     if (err == 401 or err == 403) and attempt == 1 then
       sessions[device.id] = nil   -- 세션 만료 → 재로그인
     else
-      return nil, err
+      return nil, describe(err)
     end
   end
   return nil, "unknown"
@@ -333,6 +383,26 @@ end
 ---------------------------------------------------------------------------
 -- 조회(폴링)
 ---------------------------------------------------------------------------
+local function children_of(driver, parent)
+  local list = {}
+  for _, d in ipairs(driver:get_devices()) do
+    if d.parent_device_id == parent.id then table.insert(list, d) end
+  end
+  return list
+end
+
+-- 부모/자식 장치 온라인 처리 (10분마다 한 번씩 다시 보내 앱 상태와 맞춤)
+local ONLINE_REFRESH = 600
+local function ensure_online(driver, parent, force)
+  local now = os.time()
+  if not force and children_online[parent.id] and (now - children_online[parent.id]) < ONLINE_REFRESH then
+    return
+  end
+  parent:online()
+  for _, d in ipairs(children_of(driver, parent)) do d:online() end
+  children_online[parent.id] = now
+end
+
 local function poll(driver, parent)
   if polling[parent.id] then return end
   polling[parent.id] = true
@@ -342,30 +412,27 @@ local function poll(driver, parent)
   polling[parent.id] = nil
   if not ok then found, err = nil, found end
 
+  -- 장치는 항상 온라인으로 유지한다.
+  -- (부모를 오프라인으로 만들면 플랫폼이 자식 재실 장치까지 오프라인으로 바꾸고,
+  --  조회가 계속 실패하면 영영 복구되지 않음 → 실패 원인은 화면 문구로 대신 표시)
+  ensure_online(driver, parent)
+
   if not found then
     -- 실패 시 재실 상태를 바꾸지 않음 (오탐 '외출' 방지)
     fail_count[parent.id] = (fail_count[parent.id] or 0) + 1
-    log.error(string.format("[UniFi] 조회 실패(%d회 연속): %s", fail_count[parent.id], tostring(err)))
-    -- 일시적인 오류로 장치가 오프라인이 되지 않도록 연속 3회 실패 시에만 오프라인 처리
-    if fail_count[parent.id] >= 3 then
-      parent:offline()
-      children_online[parent.id] = nil
+    local msg = tostring(err)
+    log.error(string.format("[UniFi] 조회 실패(%d회 연속): %s", fail_count[parent.id], msg))
+    -- 일시적인 오류는 무시하고, 연속 2회부터 재실 장치 상세 화면에 원인 표시
+    if fail_count[parent.id] >= 2 then
+      for _, d in ipairs(children_of(driver, parent)) do show_error(d, msg) end
     end
     return
   end
-  fail_count[parent.id] = 0
-  parent:online()
-  -- 부모가 오프라인이 되면 플랫폼이 자식도 오프라인으로 만들지만,
-  -- 부모가 복구될 때 자식은 자동 복구되지 않으므로 직접 온라인 처리
-  if not children_online[parent.id] then
-    for _, d in ipairs(driver:get_devices()) do
-      if d.parent_device_id == parent.id then
-        d:online()
-        log.info("[UniFi] 온라인 복구: " .. tostring(d.label))
-      end
-    end
-    children_online[parent.id] = true
+  if (fail_count[parent.id] or 0) > 0 then
+    log.info("[UniFi] 조회 복구")
   end
+  fail_count[parent.id] = 0
+  for _, d in ipairs(children_of(driver, parent)) do clear_error(d) end
 
   local now = os.time()
   local away_delay = pref(parent, "awayDelay", 300)
@@ -425,8 +492,16 @@ end
 -- 핸들러
 ---------------------------------------------------------------------------
 local function discovery_handler(driver, _, should_continue)
-  if find_controller(driver) then
-    log.info("[UniFi] 컨트롤러 장치가 이미 있습니다")
+  local ctrl = find_controller(driver)
+  if ctrl then
+    -- 이미 있으면: 지워진 재실 장치를 다시 만들고, 온라인 처리 후 즉시 조회
+    log.info("[UniFi] 컨트롤러 장치가 이미 있음 → 재실 장치 복구/재조회")
+    sync_children(driver, ctrl)
+    ensure_online(driver, ctrl, true)
+    ctrl.thread:call_with_delay(5, function()
+      ensure_online(driver, ctrl, true)   -- 방금 다시 만든 장치까지 포함
+      poll(driver, ctrl)
+    end)
     return
   end
   log.info("[UniFi] 컨트롤러 장치 생성")
@@ -454,6 +529,7 @@ local function device_init(driver, device)
     device:online()
     return
   end
+  ensure_online(driver, device, true)
   sync_children(driver, device)
   schedule(driver, device)
 end
@@ -485,7 +561,10 @@ local function refresh_handler(driver, device, command)
   if is_child(device) then
     parent = driver:get_device_info(device.parent_device_id)
   end
-  if parent then poll(driver, parent) end
+  if parent then
+    ensure_online(driver, parent, true)
+    poll(driver, parent)
+  end
 end
 
 ---------------------------------------------------------------------------
