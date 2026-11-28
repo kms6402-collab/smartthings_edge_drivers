@@ -1,0 +1,110 @@
+# UniFi WiFi Presence – SmartThings Edge 드라이버
+
+UniFi 공유기(컨트롤러)에 **등록한 단말(MAC)이 접속되어 있으면 "재실"**, **일정 시간 끊겨 있으면 "외출"** 로 SmartThings에 표시하는 Edge 드라이버입니다.
+이 장치를 조건으로 써서 SmartThings 자동화(루틴)를 만들 수 있습니다.
+
+## 동작 방식
+
+```
+SmartThings Hub (Edge 드라이버)
+   └─ 30초마다 HTTPS ──▶ UniFi 컨트롤러 (접속 클라이언트 목록 조회)
+                         └─ 등록된 MAC 중 하나라도 있으면 → 재실
+                            모두 없고 '외출 판정 지연' 시간이 지나면 → 외출
+```
+
+- **UniFi 재실 컨트롤러** 장치 1개: 설정(IP, 인증, MAC 목록)을 입력하는 곳
+- **재실 - 사람 1~6** 장치: 사람별 재실 센서 (`presenceSensor`)
+- **재실 - 누군가 재실** 장치: 등록된 사람 중 한 명이라도 재실이면 재실 (선택)
+- **한 사람이 단말을 여러 개** 쓰는 경우(휴대폰 + 워치 + 태블릿 등) 쉼표로 구분해 여러 MAC 등록 가능 → **하나라도 접속되면 재실**
+- 컨트롤러 조회에 실패하면 재실 상태를 **바꾸지 않습니다** (네트워크 오류로 인한 잘못된 '외출' 방지)
+
+## 지원 환경
+
+| 컨트롤러 | 포트 | 인증 |
+|---|---|---|
+| UniFi OS (UDM, UDM Pro/SE, UCG, UX, Cloud Key Gen2+) | 443 | API 키(권장) 또는 로컬 계정 |
+| 구형 UniFi Network Controller (소프트웨어 설치형) | 8443 | 로컬 계정 |
+
+## 1. UniFi 쪽 준비
+
+### 방법 A – API 키 (권장, UniFi Network 9.0 이상)
+1. UniFi Network 웹 접속 → **Settings → Control Plane → Integrations**
+2. **Create API Key** → 키 복사
+
+### 방법 B – 로컬 관리자 계정
+1. UniFi OS 설정 → Admins & Users → **로컬 계정(Restrict to local access only)** 추가
+   - 2단계 인증(2FA)이 켜진 Ubiquiti 클라우드 계정은 사용할 수 없습니다.
+   - 권한은 *Network: View Only* 면 충분합니다.
+
+### 단말 MAC 확인 및 ⚠️ 비공개 MAC 끄기 (중요)
+- iPhone: 설정 → Wi-Fi → 집 SSID (i) → **비공개 Wi-Fi 주소 끔**
+- Android(삼성): 설정 → 연결 → Wi-Fi → 집 SSID 톱니 → 고급 → **MAC 주소 유형: 휴대전화 MAC**
+- 위 설정 후 UniFi Client 목록에서 해당 단말의 MAC을 확인합니다.
+
+## 2. 드라이버 설치 (SmartThings CLI)
+
+1. [SmartThings CLI](https://github.com/SmartThingsCommunity/smartthings-cli/releases) 설치 후 `smartthings login`
+2. 이 폴더(`config.yml` 이 있는 폴더)에서:
+
+```bash
+# 패키징 + 업로드
+smartthings edge:drivers:package .
+
+# 채널 생성 (최초 1회)
+smartthings edge:channels:create
+
+# 드라이버를 채널에 등록
+smartthings edge:channels:assign
+
+# 허브를 채널에 가입 (최초 1회)
+smartthings edge:channels:enroll
+
+# 허브에 설치
+smartthings edge:drivers:install
+```
+
+## 3. 장치 추가 및 설정
+
+1. SmartThings 앱 → **+ → 기기 추가 → 주변 기기 검색(Scan nearby)**
+2. **UniFi 재실 컨트롤러** 장치가 생성됩니다.
+3. 해당 장치 → 우측 상단 ⋮ → **설정** 에서 입력:
+
+| 항목 | 예시 |
+|---|---|
+| 컨트롤러 IP | 192.168.1.1 |
+| 포트 | 443 (UniFi OS) / 8443 (구형) |
+| 컨트롤러 종류 | UniFi OS |
+| 인증 방식 | API 키 |
+| API 키 | 발급받은 키 |
+| 사이트 이름 | default |
+| 조회 주기(초) | 30 |
+| 외출 판정 지연(초) | 300 (5분) |
+| 사람 1 MAC | `aa:bb:cc:dd:ee:ff, 11:22:33:44:55:66` (휴대폰, 워치) |
+| 사람 2 MAC | `a1:b2:c3:d4:e5:f6` |
+
+4. 저장하면 **재실 - 사람 N** 장치가 자동 생성됩니다. 앱에서 이름을 "아빠", "엄마" 등으로 바꾸면 됩니다.
+   - MAC 형식은 `aa:bb:cc:dd:ee:ff`, `AA-BB-CC-DD-EE-FF`, `aabbccddeeff` 모두 허용됩니다.
+   - 슬롯의 MAC을 지워도 자식 장치는 자동 삭제되지 않습니다. 필요 없으면 앱에서 직접 삭제하세요.
+
+## 4. 자동화 예시
+
+- **외출 시**: `재실 - 누군가 재실` 이 *외출* 이 되면 → 조명/에어컨 끄기, 보안 모드 켜기
+- **귀가 시**: `재실 - 사람 1` 이 *재실* 이 되면 → 현관등 켜기
+
+## 팁 / 문제 해결
+
+- **외출이 너무 자주 잡힘**: 휴대폰이 절전 중 Wi-Fi를 끊는 경우입니다. `외출 판정 지연`을 600초 이상으로 늘리세요. (아이폰은 잠금 상태에서 끊김이 잦습니다.) 워치처럼 항상 붙어 있는 단말을 함께 등록하면 정확도가 올라갑니다.
+- **컨트롤러 장치가 '오프라인'**: IP/포트/인증 정보를 확인하세요. 로그는 아래 명령으로 볼 수 있습니다.
+  ```bash
+  smartthings edge:drivers:logcat
+  ```
+- 허브와 UniFi 컨트롤러는 같은 내부망에 있어야 합니다.
+
+## 파일 구성
+
+```
+config.yml                     드라이버 설정 (LAN 권한)
+profiles/unifi-controller.yml  컨트롤러 장치 프로필 + 설정 항목
+profiles/unifi-presence.yml    재실 센서 프로필
+src/init.lua                   드라이버 코드
+```

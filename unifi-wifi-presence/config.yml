@@ -1,0 +1,7 @@
+name: 'UniFi WiFi Presence'
+packageKey: 'unifi-wifi-presence'
+description: 'UniFi 컨트롤러에 접속된 휴대폰(MAC)으로 재실/외출을 감지하는 SmartThings Edge 드라이버'
+vendorSupportInformation: 'https://github.com/SmartThingsCommunity/SmartThingsEdgeDrivers'
+permissions:
+  lan: {}
+  discovery: {}

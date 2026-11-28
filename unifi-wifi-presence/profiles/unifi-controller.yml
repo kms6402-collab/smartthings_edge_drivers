@@ -1,0 +1,147 @@
+name: unifi-controller
+components:
+  - id: main
+    capabilities:
+      - id: refresh
+        version: 1
+    categories:
+      - name: NetworkingDevice
+preferences:
+  - name: "ctrlIp"
+    title: "컨트롤러 IP"
+    description: "UniFi 게이트웨이/컨트롤러 IP (예: 192.168.1.1)"
+    required: true
+    preferenceType: string
+    definition:
+      stringType: text
+      default: "192.168.1.1"
+  - name: "ctrlPort"
+    title: "포트"
+    description: "UniFi OS(UDM/UCG/UX/CloudKey G2+)=443, 구형 컨트롤러=8443"
+    required: true
+    preferenceType: integer
+    definition:
+      minimum: 1
+      maximum: 65535
+      default: 443
+  - name: "ctrlType"
+    title: "컨트롤러 종류"
+    required: true
+    preferenceType: enumeration
+    definition:
+      options:
+        unifios: "UniFi OS (UDM/UCG/UX/CloudKey G2+)"
+        legacy: "구형 Network Controller (8443)"
+      default: unifios
+  - name: "authType"
+    title: "인증 방식"
+    description: "API 키는 UniFi OS + Network 9.0 이상에서 사용 가능"
+    required: true
+    preferenceType: enumeration
+    definition:
+      options:
+        apikey: "API 키 (권장)"
+        password: "로컬 관리자 아이디/비밀번호"
+      default: apikey
+  - name: "apiKey"
+    title: "API 키"
+    description: "UniFi Network > 설정 > Control Plane > Integrations 에서 발급"
+    required: false
+    preferenceType: string
+    definition:
+      stringType: password
+      default: ""
+  - name: "username"
+    title: "아이디 (비밀번호 방식)"
+    required: false
+    preferenceType: string
+    definition:
+      stringType: text
+      default: ""
+  - name: "password"
+    title: "비밀번호 (비밀번호 방식)"
+    required: false
+    preferenceType: string
+    definition:
+      stringType: password
+      default: ""
+  - name: "site"
+    title: "사이트 이름"
+    description: "대부분 default"
+    required: true
+    preferenceType: string
+    definition:
+      stringType: text
+      default: "default"
+  - name: "pollInterval"
+    title: "조회 주기(초)"
+    required: true
+    preferenceType: integer
+    definition:
+      minimum: 10
+      maximum: 600
+      default: 30
+  - name: "awayDelay"
+    title: "외출 판정 지연(초)"
+    description: "연결이 끊긴 뒤 이 시간 동안 재접속이 없으면 외출 처리 (휴대폰 절전 대비, 300 이상 권장)"
+    required: true
+    preferenceType: integer
+    definition:
+      minimum: 0
+      maximum: 3600
+      default: 300
+  - name: "anyone"
+    title: "'누군가 재실' 장치 생성"
+    description: "등록된 사람 중 한 명이라도 재실이면 재실"
+    required: true
+    preferenceType: boolean
+    definition:
+      default: true
+  - name: "mac1"
+    title: "사람 1 MAC (여러 개 가능)"
+    description: "단말이 여러 개면 쉼표로 구분. 하나라도 접속되면 재실. 예: aa:bb:cc:dd:ee:ff, 11:22:33:44:55:66"
+    required: false
+    preferenceType: string
+    definition:
+      stringType: text
+      default: ""
+  - name: "mac2"
+    title: "사람 2 MAC (여러 개 가능)"
+    description: "쉼표로 구분해 여러 단말 등록 가능"
+    required: false
+    preferenceType: string
+    definition:
+      stringType: text
+      default: ""
+  - name: "mac3"
+    title: "사람 3 MAC (여러 개 가능)"
+    description: "쉼표로 구분해 여러 단말 등록 가능"
+    required: false
+    preferenceType: string
+    definition:
+      stringType: text
+      default: ""
+  - name: "mac4"
+    title: "사람 4 MAC (여러 개 가능)"
+    description: "쉼표로 구분해 여러 단말 등록 가능"
+    required: false
+    preferenceType: string
+    definition:
+      stringType: text
+      default: ""
+  - name: "mac5"
+    title: "사람 5 MAC (여러 개 가능)"
+    description: "쉼표로 구분해 여러 단말 등록 가능"
+    required: false
+    preferenceType: string
+    definition:
+      stringType: text
+      default: ""
+  - name: "mac6"
+    title: "사람 6 MAC (여러 개 가능)"
+    description: "쉼표로 구분해 여러 단말 등록 가능"
+    required: false
+    preferenceType: string
+    definition:
+      stringType: text
+      default: ""
