@@ -6,8 +6,8 @@
       {
         "label": "{{presence.value}}",
         "alternatives": [
-          { "key": "present", "value": "재실 감지됨", "type": "active" },
-          { "key": "away", "value": "외출 감지됨", "type": "inactive" }
+          { "key": "present", "value": "🏠 재실 감지됨", "type": "active" },
+          { "key": "away", "value": "🚶 외출 감지됨", "type": "inactive" }
         ]
       }
     ],
@@ -20,8 +20,8 @@
       "state": {
         "label": "{{presence.value}}",
         "alternatives": [
-          { "key": "present", "value": "재실 감지됨", "type": "active" },
-          { "key": "away", "value": "외출 감지됨", "type": "inactive" }
+          { "key": "present", "value": "🏠 재실 감지됨", "type": "active" },
+          { "key": "away", "value": "🚶 외출 감지됨", "type": "inactive" }
         ]
       }
     },
@@ -38,8 +38,8 @@
         "displayType": "list",
         "list": {
           "alternatives": [
-            { "key": "present", "value": "재실 감지됨", "type": "active" },
-            { "key": "away", "value": "외출 감지됨", "type": "inactive" }
+            { "key": "present", "value": "🏠 재실 감지됨", "type": "active" },
+            { "key": "away", "value": "🚶 외출 감지됨", "type": "inactive" }
           ],
           "value": "presence.value"
         }

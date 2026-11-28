@@ -83,13 +83,20 @@ preferences:
       default: 30
   - name: "awayDelay"
     title: "외출 판정 지연(초)"
-    description: "연결이 끊긴 뒤 이 시간 동안 재접속이 없으면 외출 처리 (휴대폰 절전 대비, 300 이상 권장)"
+    description: "연결이 끊긴 뒤 이 시간 동안 재접속이 없으면 외출 처리. 0이면 끊기는 즉시 외출 (휴대폰 절전 대비 300 권장)"
     required: true
     preferenceType: integer
     definition:
       minimum: 0
       maximum: 3600
       default: 300
+  - name: "failAway"
+    title: "조회 실패 시 외출 처리"
+    description: "컨트롤러 조회 실패가 외출 판정 지연 시간 이상 계속되면 외출로 표시"
+    required: true
+    preferenceType: boolean
+    definition:
+      default: true
   - name: "tzOffset"
     title: "시간대 (UTC+시간)"
     description: "기록 시각 표시용. 한국은 9"
