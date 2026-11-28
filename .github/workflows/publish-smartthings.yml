@@ -1,0 +1,49 @@
+name: SmartThings 채널 배포
+
+# SmartThings 개인 액세스 토큰(PAT)은 발급 후 24시간만 유효하므로,
+# 배포가 필요할 때 토큰을 시크릿에 갱신하고 수동으로 실행합니다.
+on:
+  workflow_dispatch:
+    inputs:
+      channel_id:
+        description: "기존 채널 ID (비우면 저장된 채널 사용, 없으면 새로 생성)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: smartthings-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: SmartThings CLI 설치
+        run: npm install -g @smartthings/cli@3
+
+      - name: 채널 생성 / 드라이버 배포 / 설치 링크 생성
+        env:
+          ST_TOKEN: ${{ secrets.SMARTTHINGS_TOKEN }}
+          CHANNEL_ID_INPUT: ${{ inputs.channel_id }}
+        run: bash .github/scripts/publish.sh
+
+      - name: 채널 정보와 README 설치 버튼 커밋
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .smartthings README.md */README.md
+          if git diff --cached --quiet; then
+            echo "변경 없음"
+          else
+            git commit -m "chore: SmartThings 채널/설치 버튼 갱신 [skip ci]"
+            git push
+          fi
