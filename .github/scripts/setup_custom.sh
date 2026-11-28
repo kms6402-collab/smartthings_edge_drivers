@@ -42,6 +42,16 @@ CAP_ID="$(ensure_cap presenceCapabilityId "$DIR/unifi-presence-capability.json" 
 echo "✔ capability(재실): $CAP_ID"
 BRIDGE_ID="$(ensure_cap bridgeCapabilityId "$DIR/unifi-bridge-capability.json" "$DIR/unifi-bridge-presentation.json")"
 echo "✔ capability(컨트롤러): $BRIDGE_ID"
+PANEL_ID="$(ensure_cap panelCapabilityId "$DIR/unifi-panel-capability.json" "$DIR/unifi-panel-presentation.json")"
+echo "✔ capability(단말 등록 패널): $PANEL_ID"
+
+# 화면 구성이 조회될 때까지 대기 (패키징 시 자동 생성되는 컨트롤러 화면에 반영되도록)
+for id in "$BRIDGE_ID" "$PANEL_ID"; do
+  for i in $(seq 1 12); do
+    smartthings capabilities:presentation "$id" --capability-version 1 -j "${AUTH[@]}" </dev/null >/dev/null 2>&1 && break
+    echo "  presentation 대기($id, $i)…"; sleep 10
+  done
+done
 
 # 재실 장치 device config → vid
 echo "▶ device config(vid) 생성"
@@ -54,24 +64,24 @@ jq --arg v "$VID" --arg m "$MNMN" '.presenceVid = $v | .mnmn = $m' "$STATE" > "$
 echo "✔ vid: $VID ($MNMN)"
 
 # 프로필/루아 반영
-python3 - "$CAP_ID" "$VID" "$MNMN" "$DRIVER" "$BRIDGE_ID" <<'PY'
+python3 - "$CAP_ID" "$VID" "$MNMN" "$DRIVER" "$BRIDGE_ID" "$PANEL_ID" <<'PY'
 import sys, yaml
-cap, vid, mnmn, drv, bridge = sys.argv[1:6]
+cap, vid, mnmn, drv, bridge, panel = sys.argv[1:7]
 
-def set_cap(path, cap_id, metadata=None):
+def set_cap(path, cap_ids, metadata=None):
     prof = yaml.safe_load(open(path, encoding="utf-8"))
     caps = [c for c in prof["components"][0]["capabilities"] if "." not in c["id"]]  # 이전 커스텀 제거
-    caps.insert(0, {"id": cap_id, "version": 1})
+    caps = [{"id": c, "version": 1} for c in cap_ids] + caps
     prof["components"][0]["capabilities"] = caps
     if metadata:
         prof["metadata"] = metadata
     with open(path, "w", encoding="utf-8") as f:
         yaml.safe_dump(prof, f, allow_unicode=True, sort_keys=False)
 
-set_cap(f"{drv}/profiles/unifi-presence.yml", cap, {"mnmn": mnmn, "vid": vid})
-set_cap(f"{drv}/profiles/unifi-controller.yml", bridge)
+set_cap(f"{drv}/profiles/unifi-presence.yml", [cap], {"mnmn": mnmn, "vid": vid})
+set_cap(f"{drv}/profiles/unifi-controller.yml", [bridge, panel])
 with open(f"{drv}/src/custom_ids.lua", "w", encoding="utf-8") as f:
     f.write("-- 자동 생성 파일 (.github/scripts/setup_custom.sh)\n")
-    f.write(f'return {{ presence_cap = "{cap}", bridge_cap = "{bridge}" }}\n')
+    f.write(f'return {{ presence_cap = "{cap}", bridge_cap = "{bridge}", panel_cap = "{panel}" }}\n')
 print("profiles / custom_ids.lua updated")
 PY
