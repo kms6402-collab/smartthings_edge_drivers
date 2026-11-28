@@ -90,6 +90,15 @@ preferences:
       minimum: 0
       maximum: 3600
       default: 300
+  - name: "tzOffset"
+    title: "시간대 (UTC+시간)"
+    description: "기록 시각 표시용. 한국은 9"
+    required: true
+    preferenceType: integer
+    definition:
+      minimum: -12
+      maximum: 14
+      default: 9
   - name: "anyone"
     title: "'누군가 재실' 장치 생성"
     description: "등록된 사람 중 한 명이라도 재실이면 재실"

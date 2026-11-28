@@ -85,12 +85,52 @@ local function current_presence(device)
     capabilities.presenceSensor.presence.NAME)
 end
 
+-- 커스텀 상태("재실 감지됨" / "외출 감지됨") capability (배포 워크플로가 생성)
+local status_cap = nil
+do
+  local ok, ids = pcall(require, "custom_ids")
+  if ok and type(ids) == "table" and ids.presence_cap then
+    local ok2, cap = pcall(function() return capabilities[ids.presence_cap] end)
+    if ok2 and cap then
+      status_cap = cap
+    else
+      log.warn("[UniFi] 커스텀 capability 로드 실패: " .. tostring(ids.presence_cap))
+    end
+  end
+end
+
+local tz_offset_hours = 9   -- 컨트롤러 설정 '시간대'로 갱신됨
+
+local function now_text()
+  return os.date("!%Y-%m-%d %H:%M:%S", os.time() + tz_offset_hours * 3600)
+end
+
+local function current_status(device)
+  if not status_cap then return nil end
+  return device:get_latest_state("main", status_cap.ID, "presence")
+end
+
 local function set_presence(device, present)
-  local value = present and "present" or "not present"
-  if current_presence(device) ~= value then
-    log.info(string.format("[%s] presence -> %s", device.label, value))
-    device:emit_event(present and capabilities.presenceSensor.presence.present()
-                               or capabilities.presenceSensor.presence.not_present())
+  local std   = present and "present" or "not present"
+  local label = present and "재실 감지됨" or "외출 감지됨"
+  local custom_missing = status_cap ~= nil and current_status(device) == nil
+
+  if current_presence(device) == std and not custom_missing then return end
+
+  local when = now_text()
+  -- 드라이버 로그 기록 (smartthings edge:drivers:logcat 으로 확인)
+  log.info(string.format("[재실 기록] %s : %s (%s)", device.label, label, when))
+
+  -- 표준 재실 센서 (다른 연동/호환용)
+  device:emit_event(present and capabilities.presenceSensor.presence.present()
+                             or capabilities.presenceSensor.presence.not_present())
+
+  -- 앱 표시 + 기록(History) : "재실 감지됨" / "외출 감지됨"
+  if status_cap then
+    pcall(function()
+      device:emit_event(status_cap.presence(present and "present" or "away"))
+      device:emit_event(status_cap.lastChanged(label .. " · " .. when))
+    end)
   end
 end
 
@@ -294,6 +334,7 @@ end
 local function poll(driver, parent)
   if polling[parent.id] then return end
   polling[parent.id] = true
+  tz_offset_hours = tonumber(pref(parent, "tzOffset", 9)) or 9
 
   local ok, found, err = pcall(fetch_clients, parent)
   polling[parent.id] = nil
@@ -382,7 +423,7 @@ end
 local function device_added(driver, device)
   if is_child(device) then
     if current_presence(device) == nil then
-      device:emit_event(capabilities.presenceSensor.presence.not_present())
+      set_presence(device, false)   -- 초기 상태: 외출 감지됨 (첫 조회에서 바로 갱신)
     end
   end
 end

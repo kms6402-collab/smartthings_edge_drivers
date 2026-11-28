@@ -1,0 +1,24 @@
+{
+  "name": "Unifi Presence Status",
+  "attributes": {
+    "presence": {
+      "schema": {
+        "type": "object",
+        "properties": { "value": { "type": "string", "enum": ["present", "away"] } },
+        "additionalProperties": false,
+        "required": ["value"]
+      },
+      "enumCommands": []
+    },
+    "lastChanged": {
+      "schema": {
+        "type": "object",
+        "properties": { "value": { "type": "string", "maxLength": 100 } },
+        "additionalProperties": false,
+        "required": ["value"]
+      },
+      "enumCommands": []
+    }
+  },
+  "commands": {}
+}

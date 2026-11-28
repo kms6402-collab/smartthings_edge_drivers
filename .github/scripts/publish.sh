@@ -42,6 +42,9 @@ echo "✔ 채널 ID: $CHANNEL_ID"
 # 이후 단계가 실패해도 채널이 중복 생성되지 않도록 바로 저장
 jq --arg ch "$CHANNEL_ID" --arg name "$CHANNEL_NAME" '.channelId = $ch | .channelName = $name' "$STATE" > "$TMP/state" && mv "$TMP/state" "$STATE"
 
+# 1.5) 커스텀 capability / 화면 구성 준비
+bash .github/scripts/setup_custom.sh
+
 # 2) 드라이버 패키징 + 채널 배포 (config.yml 이 있는 모든 하위 폴더)
 DRIVERS_JSON="[]"
 for cfg in */config.yml; do
