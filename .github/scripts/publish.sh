@@ -39,6 +39,8 @@ if [ -z "$CHANNEL_ID" ]; then
   [ -n "$CHANNEL_ID" ] && [ "$CHANNEL_ID" != "null" ] || { echo "채널 생성 실패"; cat "$TMP/channel-out.json"; exit 1; }
 fi
 echo "✔ 채널 ID: $CHANNEL_ID"
+# 이후 단계가 실패해도 채널이 중복 생성되지 않도록 바로 저장
+jq --arg ch "$CHANNEL_ID" --arg name "$CHANNEL_NAME" '.channelId = $ch | .channelName = $name' "$STATE" > "$TMP/state" && mv "$TMP/state" "$STATE"
 
 # 2) 드라이버 패키징 + 채널 배포 (config.yml 이 있는 모든 하위 폴더)
 DRIVERS_JSON="[]"

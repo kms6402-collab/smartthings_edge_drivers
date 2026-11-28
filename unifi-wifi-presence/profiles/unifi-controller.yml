@@ -16,7 +16,7 @@ preferences:
       stringType: text
       default: "192.168.1.1"
   - name: "ctrlPort"
-    title: "포트"
+    title: "포트 번호"
     description: "UniFi OS(UDM/UCG/UX/CloudKey G2+)=443, 구형 컨트롤러=8443"
     required: true
     preferenceType: integer
