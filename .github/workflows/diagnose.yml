@@ -1,0 +1,31 @@
+name: SmartThings 진단 (암호화 결과)
+
+# 드라이버 장치의 상태/기록/화면 구성을 조회해 암호화된 아티팩트로만 저장합니다.
+# (공개 저장소이므로 로그에는 아무 내용도 출력하지 않음)
+on:
+  workflow_dispatch:
+    inputs:
+      pubkey:
+        description: "결과 암호화용 RSA 공개키 (PEM, base64)"
+        required: true
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: SmartThings CLI 설치
+        run: npm install -g @smartthings/cli@3 >/dev/null 2>&1
+      - name: 진단 수집 및 암호화
+        env:
+          ST_TOKEN: ${{ secrets.SMARTTHINGS_TOKEN }}
+          PUBKEY_B64: ${{ inputs.pubkey }}
+        run: bash .github/scripts/diagnose.sh > /dev/null 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: diag
+          path: out.enc/
+          retention-days: 1
