@@ -2,5 +2,6 @@
   "presenceCapabilityId": "prepareclever10969.unifiPresenceStatus",
   "presenceVid": "8a71e60d-631a-34dc-a632-e2579df2a6d1",
   "mnmn": "SmartThingsCommunity",
-  "bridgeCapabilityId": "prepareclever10969.unifiBridgeStatus"
+  "bridgeCapabilityId": "prepareclever10969.unifiBridgeStatus",
+  "panelCapabilityId": "prepareclever10969.unifiControllerPanel"
 }

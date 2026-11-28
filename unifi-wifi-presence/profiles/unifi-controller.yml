@@ -4,6 +4,8 @@ components:
   capabilities:
   - id: prepareclever10969.unifiBridgeStatus
     version: 1
+  - id: prepareclever10969.unifiControllerPanel
+    version: 1
   - id: refresh
     version: 1
   categories:
