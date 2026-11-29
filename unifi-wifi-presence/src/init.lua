@@ -615,7 +615,7 @@ local MOBILE_WORDS = { "iphone", "ipad", "watch", "galaxy", "android", "pixel", 
 local IOT_WORDS = { "lge", "webos", "lumi", "esp", "tuya", "shelly", "tasmota", "roborock", "xiaomi", "yeelight",
                     "tv", "printer", "epson", "canon", "brother", "cam", "nest", "echo", "alexa", "chromecast",
                     "sonos", "hue", "smartthings", "aqara", "broadlink", "dyson", "gateway", "hub", "plug",
-                    "bulb", "light", "air", "_open", "^mac$", "macbook", "imac", "desktop", "pc", "nas",
+                    "bulb", "light", "air", "_open", "^mac$", "^mac%s", "macbook", "imac", "desktop", "pc", "nas",
                     "synology", "switch", "speaker", "homepod", "appletv", "boiler", "washer", "dryer" }
 
 -- 휴대폰·워치·태블릿으로 보이는 단말인지 (이름 키워드 → 무작위 MAC 여부)
@@ -639,6 +639,9 @@ local function target_entry(parent)
   for _, e in ipairs(get_registry(parent)) do if e.key == t then return e end end
   return nil
 end
+
+local CONFIRM_SECONDS = 10
+local confirm_until = {}   -- [parent.id] = { mac = , t = } 등록 해제 확인 대기
 
 local function view_mode(parent) return parent:get_field("list_view") or "mobile" end
 
@@ -701,6 +704,8 @@ local function render_pick_page(driver, parent)
         local child = find_child(driver, parent, e.key)
         if child then line2 = line2 .. " · " .. SHORT[current_presence(child) == "present"] end
         if not found[it.mac] then line2 = line2 .. " (미접속)" end
+        local c = confirm_until[parent.id]
+        if c and c.mac == it.mac and os.time() <= c.t then line2 = "한 번 더 누르면 등록 해제 (" .. owner .. ")" end
       else
         line2 = uname or "이름 없음"
       end
@@ -1038,6 +1043,18 @@ local function toggle_row(driver, device, r)
   local e = registry_find_mac(device, it.mac)
 
   if e then
+    -- 실수로 지우지 않도록: 10초 안에 한 번 더 눌러야 해제
+    local c = confirm_until[device.id]
+    if not (c and c.mac == it.mac and os.time() <= c.t) then
+      confirm_until[device.id] = { mac = it.mac, t = os.time() + CONFIRM_SECONDS }
+      render_pick_page(driver, device)
+      device.thread:call_with_delay(CONFIRM_SECONDS + 1, function()
+        device:set_field("shown_list_text" .. r, nil)
+        render_pick_page(driver, device)
+      end)
+      return
+    end
+    confirm_until[device.id] = nil
     for i, x in ipairs(reg) do
       if x.key == e.key then
         local rest = {}
