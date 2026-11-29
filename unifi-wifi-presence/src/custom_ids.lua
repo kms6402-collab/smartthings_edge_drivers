@@ -2,5 +2,5 @@
 return {
   presence = "prepareclever10969.unifiPresenceView",
   status = "prepareclever10969.unifiCtrlStatus",
-  picker = "prepareclever10969.unifiCtrlPicker",
+  list = "prepareclever10969.presenceDevices",
 }

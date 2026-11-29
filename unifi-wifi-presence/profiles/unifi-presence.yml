@@ -12,5 +12,5 @@ components:
   - name: PresenceSensor
 metadata:
   mnmn: SmartThingsCommunity
-  vid: 11c7e088-b413-3f84-aea6-572bac873672
+  vid: 71e46f2f-8606-3bac-acb0-39a396d26efd
   ocfDeviceType: x.com.st.d.sensor.presence
