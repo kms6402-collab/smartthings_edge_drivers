@@ -226,7 +226,18 @@ end
 ---------------------------------------------------------------------------
 -- 재실 장치 표시
 ---------------------------------------------------------------------------
+-- 이전 버전 형식("🏠 재실 감지됨 · 2026-11-29 00:43:06")을 새 형식("11-29 00:43:06 재실 감지됨")으로
+local function migrate_change_text(device)
+  local t = device:get_field("last_change_text")
+  if type(t) ~= "string" then return end
+  local label, y, rest = t:match("(%S+ %S+) · (%d%d%d%d)%-(%d%d%-%d%d %d%d:%d%d:%d%d)")
+  if label then
+    device:set_field("last_change_text", rest .. " " .. label, { persist = true })
+  end
+end
+
 local function render_child(device)
+  migrate_change_text(device)
   local present = current_presence(device) == "present"
   set_once(device, "presence", "statusText", LABEL[present])
   local err = device:get_field("shown_error")
@@ -280,7 +291,26 @@ end
 ---------------------------------------------------------------------------
 local function set_connection(parent, text) set_once(parent, "status", "connection", text) end
 
+-- 이전 버전 기록 문구 정리: "재실 - X → 🏠 재실 감지됨" → "X: 재실", 괄호 속 전체 MAC 제거, 아이콘 제거
+local function clean_line(line)
+  line = tostring(line)
+  line = line:gsub(" → [^%s]+ 재실 감지됨", ": 재실"):gsub(" → [^%s]+ 외출 감지됨", ": 외출")
+  line = line:gsub(" %(장치 삭제%)", ""):gsub(" %(%x%x:%x%x:%x%x:%x%x:%x%x:%x%x%)", "")
+  line = line:gsub("(%d%d:%d%d:%d%d) 재실 %- ", "%1 ")
+  line = line:gsub("🏠 ", ""):gsub("🚶 ", ""):gsub("⚠ ", ""):gsub("✔ ", "")
+  return line
+end
+
+local function migrate_history(parent)
+  if parent:get_field("history_migrated") then return end
+  local hist = get_json_field(parent, "history_json")
+  for i, line in ipairs(hist) do hist[i] = clean_line(line) end
+  set_json_field(parent, "history_json", hist)
+  parent:set_field("history_migrated", true, { persist = true })
+end
+
 local function render_history(parent)
+  migrate_history(parent)
   local hist = get_json_field(parent, "history_json")
   for i, attr in ipairs(HISTORY_ROWS) do
     set_once(parent, "history", attr, hist[i] or (i == 1 and "아직 기록 없음" or "-"))
@@ -776,8 +806,8 @@ local function poll(driver, parent)
 end
 
 local function render_controller(parent)
+  render_history(parent)   -- 이전 기록 문구 정리 포함
   set_once(parent, "status", "lastEvent", get_json_field(parent, "history_json")[1] or "-")
-  render_history(parent)
   render_client_page(parent)
   set_once(parent, "clients", "pickResult", parent:get_field("pick_result") or "번호를 입력하면 재실 장치로 등록")
 end
