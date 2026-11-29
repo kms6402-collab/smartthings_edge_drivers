@@ -1,7 +1,12 @@
 {
   "presenceCapabilityId": "prepareclever10969.unifiPresenceStatus",
-  "presenceVid": "8a71e60d-631a-34dc-a632-e2579df2a6d1",
+  "presenceVid": "454887a4-e44f-37ab-a128-c6fbe3b64ea9",
   "mnmn": "SmartThingsCommunity",
   "bridgeCapabilityId": "prepareclever10969.unifiBridgeStatus",
-  "panelCapabilityId": "prepareclever10969.unifiControllerPanel"
+  "panelCapabilityId": "prepareclever10969.unifiControllerPanel",
+  "cap:presence-view": "prepareclever10969.unifiPresenceView",
+  "cap:ctrl-status": "prepareclever10969.unifiCtrlStatus",
+  "cap:ctrl-devices": "prepareclever10969.unifiCtrlDevices",
+  "cap:ctrl-history": "prepareclever10969.unifiCtrlHistory",
+  "cap:ctrl-clients": "prepareclever10969.unifiCtrlClients"
 }

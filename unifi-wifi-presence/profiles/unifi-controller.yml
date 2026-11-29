@@ -2,9 +2,13 @@ name: unifi-controller
 components:
 - id: main
   capabilities:
-  - id: prepareclever10969.unifiBridgeStatus
+  - id: prepareclever10969.unifiCtrlStatus
     version: 1
-  - id: prepareclever10969.unifiControllerPanel
+  - id: prepareclever10969.unifiCtrlDevices
+    version: 1
+  - id: prepareclever10969.unifiCtrlHistory
+    version: 1
+  - id: prepareclever10969.unifiCtrlClients
     version: 1
   - id: refresh
     version: 1
