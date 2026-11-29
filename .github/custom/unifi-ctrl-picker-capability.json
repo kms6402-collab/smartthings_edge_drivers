@@ -1,40 +1,7 @@
 {
-  "name": "Unifi Ctrl Clients",
+  "name": "Unifi Ctrl Picker",
   "attributes": {
     "info": {
-      "schema": {
-        "type": "object",
-        "properties": {
-          "value": {
-            "type": "string",
-            "maxLength": 100
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "value"
-        ]
-      },
-      "enumCommands": []
-    },
-    "pickNumber": {
-      "schema": {
-        "type": "object",
-        "properties": {
-          "value": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 500
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "value"
-        ]
-      },
-      "enumCommands": []
-    },
-    "pickResult": {
       "schema": {
         "type": "object",
         "properties": {
@@ -56,6 +23,25 @@
         "properties": {
           "value": {
             "type": "string",
+            "enum": [
+              "on",
+              "off"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "value"
+        ]
+      },
+      "enumCommands": []
+    },
+    "textA": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
             "maxLength": 100
           }
         },
@@ -67,6 +53,25 @@
       "enumCommands": []
     },
     "rowB": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "enum": [
+              "on",
+              "off"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "value"
+        ]
+      },
+      "enumCommands": []
+    },
+    "textB": {
       "schema": {
         "type": "object",
         "properties": {
@@ -88,6 +93,25 @@
         "properties": {
           "value": {
             "type": "string",
+            "enum": [
+              "on",
+              "off"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "value"
+        ]
+      },
+      "enumCommands": []
+    },
+    "textC": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
             "maxLength": 100
           }
         },
@@ -99,6 +123,25 @@
       "enumCommands": []
     },
     "rowD": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "enum": [
+              "on",
+              "off"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "value"
+        ]
+      },
+      "enumCommands": []
+    },
+    "textD": {
       "schema": {
         "type": "object",
         "properties": {
@@ -120,6 +163,25 @@
         "properties": {
           "value": {
             "type": "string",
+            "enum": [
+              "on",
+              "off"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "value"
+        ]
+      },
+      "enumCommands": []
+    },
+    "textE": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
             "maxLength": 100
           }
         },
@@ -131,6 +193,25 @@
       "enumCommands": []
     },
     "rowF": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "enum": [
+              "on",
+              "off"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "value"
+        ]
+      },
+      "enumCommands": []
+    },
+    "textF": {
       "schema": {
         "type": "object",
         "properties": {
@@ -152,6 +233,25 @@
         "properties": {
           "value": {
             "type": "string",
+            "enum": [
+              "on",
+              "off"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "value"
+        ]
+      },
+      "enumCommands": []
+    },
+    "textG": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
             "maxLength": 100
           }
         },
@@ -168,7 +268,10 @@
         "properties": {
           "value": {
             "type": "string",
-            "maxLength": 100
+            "enum": [
+              "on",
+              "off"
+            ]
           }
         },
         "additionalProperties": false,
@@ -178,23 +281,7 @@
       },
       "enumCommands": []
     },
-    "rowI": {
-      "schema": {
-        "type": "object",
-        "properties": {
-          "value": {
-            "type": "string",
-            "maxLength": 100
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "value"
-        ]
-      },
-      "enumCommands": []
-    },
-    "rowJ": {
+    "textH": {
       "schema": {
         "type": "object",
         "properties": {
@@ -212,40 +299,77 @@
     }
   },
   "commands": {
-    "setText": {
-      "name": "setText",
-      "arguments": [
-        {
-          "name": "text",
-          "optional": false,
-          "schema": {
-            "type": "string",
-            "maxLength": 100
-          }
-        }
-      ]
-    },
-    "loadClients": {
-      "name": "loadClients",
+    "refreshList": {
+      "name": "refreshList",
       "arguments": []
     },
     "nextPage": {
       "name": "nextPage",
       "arguments": []
     },
-    "registerClient": {
-      "name": "registerClient",
-      "arguments": [
-        {
-          "name": "number",
-          "optional": false,
-          "schema": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 500
-          }
-        }
-      ]
+    "onA": {
+      "name": "onA",
+      "arguments": []
+    },
+    "offA": {
+      "name": "offA",
+      "arguments": []
+    },
+    "onB": {
+      "name": "onB",
+      "arguments": []
+    },
+    "offB": {
+      "name": "offB",
+      "arguments": []
+    },
+    "onC": {
+      "name": "onC",
+      "arguments": []
+    },
+    "offC": {
+      "name": "offC",
+      "arguments": []
+    },
+    "onD": {
+      "name": "onD",
+      "arguments": []
+    },
+    "offD": {
+      "name": "offD",
+      "arguments": []
+    },
+    "onE": {
+      "name": "onE",
+      "arguments": []
+    },
+    "offE": {
+      "name": "offE",
+      "arguments": []
+    },
+    "onF": {
+      "name": "onF",
+      "arguments": []
+    },
+    "offF": {
+      "name": "offF",
+      "arguments": []
+    },
+    "onG": {
+      "name": "onG",
+      "arguments": []
+    },
+    "offG": {
+      "name": "offG",
+      "arguments": []
+    },
+    "onH": {
+      "name": "onH",
+      "arguments": []
+    },
+    "offH": {
+      "name": "offH",
+      "arguments": []
     }
   }
 }

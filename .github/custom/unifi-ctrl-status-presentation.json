@@ -12,32 +12,23 @@
   "detailView": [
     {
       "label": "재실 현황",
-      "displayType": "textField",
-      "textField": {
-        "value": "summary.value",
-        "valueType": "string",
-        "command": "setText",
-        "argumentType": "string"
+      "displayType": "state",
+      "state": {
+        "label": "{{summary.value}}"
       }
     },
     {
       "label": "연결 상태",
-      "displayType": "textField",
-      "textField": {
-        "value": "connection.value",
-        "valueType": "string",
-        "command": "setText",
-        "argumentType": "string"
+      "displayType": "state",
+      "state": {
+        "label": "{{connection.value}}"
       }
     },
     {
       "label": "최근 이벤트",
-      "displayType": "textField",
-      "textField": {
-        "value": "lastEvent.value",
-        "valueType": "string",
-        "command": "setText",
-        "argumentType": "string"
+      "displayType": "state",
+      "state": {
+        "label": "{{lastEvent.value}}"
       }
     }
   ],

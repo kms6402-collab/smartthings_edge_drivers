@@ -24,22 +24,16 @@
   "detailView": [
     {
       "label": "재실 상태",
-      "displayType": "textField",
-      "textField": {
-        "value": "statusText.value",
-        "valueType": "string",
-        "command": "setText",
-        "argumentType": "string"
+      "displayType": "state",
+      "state": {
+        "label": "{{statusText.value}}"
       }
     },
     {
       "label": "최근 변경",
-      "displayType": "textField",
-      "textField": {
-        "value": "lastChanged.value",
-        "valueType": "string",
-        "command": "setText",
-        "argumentType": "string"
+      "displayType": "state",
+      "state": {
+        "label": "{{lastChanged.value}}"
       }
     }
   ],

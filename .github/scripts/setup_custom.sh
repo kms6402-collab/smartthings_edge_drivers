@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # UniFi 재실 드라이버용 커스텀 Capability 및 화면 구성 준비
 #  - 재실 장치 : presence-view (+ device-config vid)
-#  - 컨트롤러   : ctrl-status / ctrl-devices / ctrl-history / ctrl-clients (vid 없이 기본 화면 → 설정 화면 유지)
-# 모든 항목은 textField(한 줄 전체 폭)로 표시해 글자가 잘리지 않게 함
+#  - 컨트롤러   : ctrl-status(현황) / ctrl-picker(단말 목록 토글) (vid 없이 기본 화면 → 설정 화면 유지)
 # 최초 1회 capability 생성, 매번 presentation 갱신 → 프로필/루아 ID 파일 갱신
 set -euo pipefail
 : "${ST_TOKEN:?}"
@@ -47,9 +46,7 @@ ensure_cap() {
 
 PRESENCE="$(ensure_cap presence-view)";  echo "✔ 재실 장치: $PRESENCE"
 STATUS="$(ensure_cap ctrl-status)";      echo "✔ 컨트롤러 현황: $STATUS"
-DEVICES="$(ensure_cap ctrl-devices)";    echo "✔ 컨트롤러 등록 단말: $DEVICES"
-HISTORY="$(ensure_cap ctrl-history)";    echo "✔ 컨트롤러 재실 기록: $HISTORY"
-CLIENTS="$(ensure_cap ctrl-clients)";    echo "✔ 컨트롤러 접속 단말: $CLIENTS"
+PICKER="$(ensure_cap ctrl-picker)";      echo "✔ 컨트롤러 단말 목록(토글): $PICKER"
 
 # 재실 장치 device config → vid
 echo "▶ device config(vid) 생성"
@@ -62,9 +59,9 @@ jq --arg v "$VID" --arg m "$MNMN" '.presenceVid = $v | .mnmn = $m' "$STATE" > "$
 echo "✔ vid: $VID ($MNMN)"
 
 # 프로필/루아 반영
-python3 - "$DRIVER" "$VID" "$MNMN" "$PRESENCE" "$STATUS" "$DEVICES" "$HISTORY" "$CLIENTS" <<'PY'
+python3 - "$DRIVER" "$VID" "$MNMN" "$PRESENCE" "$STATUS" "$PICKER" <<'PY'
 import sys, yaml
-drv, vid, mnmn, presence, status, devices, history, clients = sys.argv[1:9]
+drv, vid, mnmn, presence, status, picker = sys.argv[1:7]
 
 def set_caps(path, cap_ids, metadata=None):
     prof = yaml.safe_load(open(path, encoding="utf-8"))
@@ -76,11 +73,11 @@ def set_caps(path, cap_ids, metadata=None):
         yaml.safe_dump(prof, f, allow_unicode=True, sort_keys=False)
 
 set_caps(f"{drv}/profiles/unifi-presence.yml", [presence], {"mnmn": mnmn, "vid": vid})
-set_caps(f"{drv}/profiles/unifi-controller.yml", [status, devices, history, clients])
+set_caps(f"{drv}/profiles/unifi-controller.yml", [status, picker])
 with open(f"{drv}/src/custom_ids.lua", "w", encoding="utf-8") as f:
     f.write("-- 자동 생성 파일 (.github/scripts/setup_custom.sh)\n")
     f.write("return {\n")
-    for k, v in [("presence", presence), ("status", status), ("devices", devices), ("history", history), ("clients", clients)]:
+    for k, v in [("presence", presence), ("status", status), ("picker", picker)]:
         f.write(f'  {k} = "{v}",\n')
     f.write("}\n")
 print("profiles / custom_ids.lua updated")

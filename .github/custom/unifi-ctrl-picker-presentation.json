@@ -1,0 +1,171 @@
+{
+  "id": "__CAP_ID__",
+  "version": 1,
+  "dashboard": {
+    "states": [],
+    "actions": []
+  },
+  "detailView": [
+    {
+      "label": "단말 목록",
+      "displayType": "state",
+      "state": {
+        "label": "{{info.value}}"
+      }
+    },
+    {
+      "label": "단말 1",
+      "displayType": "toggleSwitch",
+      "toggleSwitch": {
+        "command": {
+          "on": "onA",
+          "off": "offA"
+        },
+        "state": {
+          "value": "rowA.value",
+          "valueType": "string",
+          "on": "on",
+          "off": "off",
+          "label": "{{textA.value}}"
+        }
+      }
+    },
+    {
+      "label": "단말 2",
+      "displayType": "toggleSwitch",
+      "toggleSwitch": {
+        "command": {
+          "on": "onB",
+          "off": "offB"
+        },
+        "state": {
+          "value": "rowB.value",
+          "valueType": "string",
+          "on": "on",
+          "off": "off",
+          "label": "{{textB.value}}"
+        }
+      }
+    },
+    {
+      "label": "단말 3",
+      "displayType": "toggleSwitch",
+      "toggleSwitch": {
+        "command": {
+          "on": "onC",
+          "off": "offC"
+        },
+        "state": {
+          "value": "rowC.value",
+          "valueType": "string",
+          "on": "on",
+          "off": "off",
+          "label": "{{textC.value}}"
+        }
+      }
+    },
+    {
+      "label": "단말 4",
+      "displayType": "toggleSwitch",
+      "toggleSwitch": {
+        "command": {
+          "on": "onD",
+          "off": "offD"
+        },
+        "state": {
+          "value": "rowD.value",
+          "valueType": "string",
+          "on": "on",
+          "off": "off",
+          "label": "{{textD.value}}"
+        }
+      }
+    },
+    {
+      "label": "단말 5",
+      "displayType": "toggleSwitch",
+      "toggleSwitch": {
+        "command": {
+          "on": "onE",
+          "off": "offE"
+        },
+        "state": {
+          "value": "rowE.value",
+          "valueType": "string",
+          "on": "on",
+          "off": "off",
+          "label": "{{textE.value}}"
+        }
+      }
+    },
+    {
+      "label": "단말 6",
+      "displayType": "toggleSwitch",
+      "toggleSwitch": {
+        "command": {
+          "on": "onF",
+          "off": "offF"
+        },
+        "state": {
+          "value": "rowF.value",
+          "valueType": "string",
+          "on": "on",
+          "off": "off",
+          "label": "{{textF.value}}"
+        }
+      }
+    },
+    {
+      "label": "단말 7",
+      "displayType": "toggleSwitch",
+      "toggleSwitch": {
+        "command": {
+          "on": "onG",
+          "off": "offG"
+        },
+        "state": {
+          "value": "rowG.value",
+          "valueType": "string",
+          "on": "on",
+          "off": "off",
+          "label": "{{textG.value}}"
+        }
+      }
+    },
+    {
+      "label": "단말 8",
+      "displayType": "toggleSwitch",
+      "toggleSwitch": {
+        "command": {
+          "on": "onH",
+          "off": "offH"
+        },
+        "state": {
+          "value": "rowH.value",
+          "valueType": "string",
+          "on": "on",
+          "off": "off",
+          "label": "{{textH.value}}"
+        }
+      }
+    },
+    {
+      "label": "다음 목록 보기",
+      "displayType": "pushButton",
+      "pushButton": {
+        "command": "nextPage"
+      }
+    },
+    {
+      "label": "목록 새로고침",
+      "displayType": "pushButton",
+      "pushButton": {
+        "command": "refreshList"
+      }
+    }
+  ],
+  "automation": {
+    "conditions": [],
+    "actions": []
+  }
+}
