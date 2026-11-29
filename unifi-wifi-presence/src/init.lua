@@ -1095,19 +1095,27 @@ end
 
 local function start_web(driver, parent)
   if web_ports[parent.id] then return end
-  local s = cosock.socket.tcp()
-  pcall(function() s:setoption("reuseaddr", true) end)
-  local ok, err = s:bind("0.0.0.0", WEB_PORT)
-  if not ok then
-    log.warn(string.format("[UniFi] 관리 페이지 포트 %d 사용 불가(%s) → 다른 포트 사용", WEB_PORT, tostring(err)))
-    s:close()
-    s = cosock.socket.tcp()
-    ok, err = s:bind("0.0.0.0", 0)
-    if not ok then log.error("[UniFi] 관리 페이지를 열 수 없음: " .. tostring(err)); return end
+  -- 주소가 바뀌지 않도록: 지난번 포트 → 고정 후보 → 아무 포트 순서로 시도하고, 성공한 포트를 기억
+  local tries = { WEB_PORT, 38099, 48099, 58099, 0 }
+  local saved = tonumber(parent:get_field("web_port") or nil)
+  if saved and saved > 0 then table.insert(tries, 1, saved) end
+  local s
+  for _, port in ipairs(tries) do
+    do
+      s = cosock.socket.tcp()
+      pcall(function() s:setoption("reuseaddr", true) end)
+      local ok, err = s:bind("0.0.0.0", port)
+      if ok then break end
+      log.warn(string.format("[UniFi] 관리 페이지 포트 %d 사용 불가: %s", port, tostring(err)))
+      s:close()
+      s = nil
+    end
   end
+  if not s then log.error("[UniFi] 관리 페이지를 열 수 없음"); return end
   s:listen(16)
   local _, port = s:getsockname()
   web_ports[parent.id] = tonumber(port)
+  parent:set_field("web_port", tonumber(port), { persist = true })
   log.info("[UniFi] 관리 페이지: " .. web_url(driver, parent))
   render_web_info(driver, parent)
   cosock.spawn(function()
