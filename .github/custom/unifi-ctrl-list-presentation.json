@@ -7,10 +7,187 @@
   },
   "detailView": [
     {
-      "label": "관리 페이지 (집 Wi-Fi에서 브라우저로 열기)",
+      "label": "단말 목록 (누르면 등록/해제)",
       "displayType": "state",
       "state": {
         "label": "{{info.value}}"
+      }
+    },
+    {
+      "label": "단말 1",
+      "displayType": "toggleSwitch",
+      "toggleSwitch": {
+        "command": {
+          "on": "toggleA",
+          "off": "toggleA"
+        },
+        "state": {
+          "value": "textA.value",
+          "valueType": "string",
+          "on": "__on__",
+          "off": "__off__"
+        }
+      }
+    },
+    {
+      "label": "단말 2",
+      "displayType": "toggleSwitch",
+      "toggleSwitch": {
+        "command": {
+          "on": "toggleB",
+          "off": "toggleB"
+        },
+        "state": {
+          "value": "textB.value",
+          "valueType": "string",
+          "on": "__on__",
+          "off": "__off__"
+        }
+      }
+    },
+    {
+      "label": "단말 3",
+      "displayType": "toggleSwitch",
+      "toggleSwitch": {
+        "command": {
+          "on": "toggleC",
+          "off": "toggleC"
+        },
+        "state": {
+          "value": "textC.value",
+          "valueType": "string",
+          "on": "__on__",
+          "off": "__off__"
+        }
+      }
+    },
+    {
+      "label": "단말 4",
+      "displayType": "toggleSwitch",
+      "toggleSwitch": {
+        "command": {
+          "on": "toggleD",
+          "off": "toggleD"
+        },
+        "state": {
+          "value": "textD.value",
+          "valueType": "string",
+          "on": "__on__",
+          "off": "__off__"
+        }
+      }
+    },
+    {
+      "label": "단말 5",
+      "displayType": "toggleSwitch",
+      "toggleSwitch": {
+        "command": {
+          "on": "toggleE",
+          "off": "toggleE"
+        },
+        "state": {
+          "value": "textE.value",
+          "valueType": "string",
+          "on": "__on__",
+          "off": "__off__"
+        }
+      }
+    },
+    {
+      "label": "단말 6",
+      "displayType": "toggleSwitch",
+      "toggleSwitch": {
+        "command": {
+          "on": "toggleF",
+          "off": "toggleF"
+        },
+        "state": {
+          "value": "textF.value",
+          "valueType": "string",
+          "on": "__on__",
+          "off": "__off__"
+        }
+      }
+    },
+    {
+      "label": "단말 7",
+      "displayType": "toggleSwitch",
+      "toggleSwitch": {
+        "command": {
+          "on": "toggleG",
+          "off": "toggleG"
+        },
+        "state": {
+          "value": "textG.value",
+          "valueType": "string",
+          "on": "__on__",
+          "off": "__off__"
+        }
+      }
+    },
+    {
+      "label": "단말 8",
+      "displayType": "toggleSwitch",
+      "toggleSwitch": {
+        "command": {
+          "on": "toggleH",
+          "off": "toggleH"
+        },
+        "state": {
+          "value": "textH.value",
+          "valueType": "string",
+          "on": "__on__",
+          "off": "__off__"
+        }
+      }
+    },
+    {
+      "label": "다음 목록",
+      "displayType": "pushButton",
+      "pushButton": {
+        "command": "nextPage"
+      }
+    },
+    {
+      "label": "이전 목록",
+      "displayType": "pushButton",
+      "pushButton": {
+        "command": "prevPage"
+      }
+    },
+    {
+      "label": "등록 방식",
+      "displayType": "state",
+      "state": {
+        "label": "{{target.value}}"
+      }
+    },
+    {
+      "label": "등록 방식 바꾸기 (새 장치 / 기존 사람에 추가)",
+      "displayType": "pushButton",
+      "pushButton": {
+        "command": "nextTarget"
+      }
+    },
+    {
+      "label": "목록 보기",
+      "displayType": "state",
+      "state": {
+        "label": "{{view.value}}"
+      }
+    },
+    {
+      "label": "보기 전환 (휴대폰만 / 전체)",
+      "displayType": "pushButton",
+      "pushButton": {
+        "command": "toggleView"
+      }
+    },
+    {
+      "label": "목록 새로고침",
+      "displayType": "pushButton",
+      "pushButton": {
+        "command": "refreshList"
       }
     }
   ],
