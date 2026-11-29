@@ -627,10 +627,12 @@ local function is_mobile(mac, name)
   return (b & 2) == 2   -- 무작위(개인정보 보호) MAC 은 대부분 휴대폰·워치
 end
 
+-- 등록 이름 (앱에서 장치 이름을 바꾸면 sync_child_name 이 갱신)
 local function display_name(driver, parent, e)
+  if e.name and e.name ~= "" then return e.name end
   local child = e.key and find_child(driver, parent, e.key)
   if child then return short_name(child.label) end
-  return e.name or "이름 없음"
+  return "이름 없음"
 end
 
 local function target_entry(parent)
@@ -712,6 +714,26 @@ local function render_pick_page(driver, parent)
       text = mac_text(it.mac) .. "\n" .. line2
     end
     set_once(parent, "list", "text" .. r, text)
+  end
+end
+
+-- 앱에서 재실 장치 이름을 바꾸면 등록 목록 이름도 바꿈
+local function sync_child_name(driver, device)
+  local key = device.parent_assigned_child_key
+  if not key or key == ANYONE_KEY then return end
+  local parent = driver:get_device_info(device.parent_device_id)
+  if not parent then return end
+  local name = short_name(device.label)
+  local reg, changed = get_registry(parent), false
+  for _, e in ipairs(reg) do
+    if e.key == key and e.name ~= name then
+      log.info(string.format("[UniFi] 장치 이름 변경 반영: %s → %s", tostring(e.name), name))
+      e.name = name; changed = true
+    end
+  end
+  if changed then
+    save_registry(parent, reg)
+    render_pick_page(driver, parent)
   end
 end
 
@@ -911,6 +933,7 @@ local function device_init(driver, device)
   if is_child(device) then
     set_presence(device, current_presence(device) == "present", "드라이버 시작 시 보정")
     render_child(device)
+    sync_child_name(driver, device)
     return
   end
   local loaded = {}
@@ -926,7 +949,7 @@ local function device_init(driver, device)
 end
 
 local function info_changed(driver, device, event, args)
-  if is_child(device) then return end
+  if is_child(device) then sync_child_name(driver, device); return end
   local old = (args and args.old_st_store and args.old_st_store.preferences) or {}
   local changed = false
   for k, v in pairs(device.preferences or {}) do
