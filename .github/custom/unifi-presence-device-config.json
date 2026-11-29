@@ -1,15 +1,30 @@
 {
   "type": "profile",
   "dashboard": {
-    "states": [ { "component": "main", "capability": "__CAP_ID__", "version": 1 } ],
+    "states": [
+      {
+        "component": "main",
+        "capability": "__CAP_ID__",
+        "version": 1
+      }
+    ],
     "actions": []
   },
   "detailView": [
-    { "component": "main", "capability": "__CAP_ID__", "version": 1 },
-    { "component": "main", "capability": "refresh", "version": 1 }
+    {
+      "component": "main",
+      "capability": "__CAP_ID__",
+      "version": 1
+    }
   ],
   "automation": {
-    "conditions": [ { "component": "main", "capability": "__CAP_ID__", "version": 1 } ],
+    "conditions": [
+      {
+        "component": "main",
+        "capability": "__CAP_ID__",
+        "version": 1
+      }
+    ],
     "actions": []
   }
 }
