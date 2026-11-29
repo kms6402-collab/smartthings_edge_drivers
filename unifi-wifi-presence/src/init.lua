@@ -678,11 +678,11 @@ local function render_pick_page(driver, parent)
   if not CAP.list then return end
   local items = get_json_field(parent, "picklist_json")
   local pages = math.max(1, math.ceil(#items / PAGE_SIZE))
-  local page = math.min(tonumber(parent:get_field("pick_page")) or 1, pages)
+  local page = math.min(tonumber(parent:get_field("pick_page") or nil) or 1, pages)
   set_once(parent, "list", "info", string.format("%d/%d쪽 · 등록 %d명", page, pages, #get_registry(parent)))
   local t = target_entry(parent)
   set_once(parent, "list", "target", t and (display_name(driver, parent, t) .. "에 추가") or "새 재실 장치")
-  local hidden = tonumber(parent:get_field("pick_hidden")) or 0
+  local hidden = tonumber(parent:get_field("pick_hidden") or nil) or 0
   set_once(parent, "list", "view", view_mode(parent) == "mobile"
     and string.format("휴대폰만 (%d개 숨김)", hidden) or "전체 단말")
   local found = last_found[parent.id] or {}
@@ -999,7 +999,7 @@ local function move_page(driver, device, step)
   ensure_caps()
   local items = get_json_field(device, "picklist_json")
   local pages = math.max(1, math.ceil(#items / PAGE_SIZE))
-  local page = ((tonumber(device:get_field("pick_page")) or 1) - 1 + step) % pages + 1
+  local page = ((tonumber(device:get_field("pick_page") or nil) or 1) - 1 + step) % pages + 1
   device:set_field("pick_page", page, { persist = true })
   log.info(string.format("[UniFi] 단말 목록 %d/%d쪽", page, pages))
   render_pick_page(driver, device)
@@ -1027,7 +1027,7 @@ end
 local function toggle_row(driver, device, r)
   ensure_caps()
   local items = get_json_field(device, "picklist_json")
-  local page = tonumber(device:get_field("pick_page")) or 1
+  local page = tonumber(device:get_field("pick_page") or nil) or 1
   local it = items[(page - 1) * PAGE_SIZE + (string.byte(r) - 64)]
   device:set_field("shown_list_text" .. r, nil)   -- 앱 표시를 실제 값으로 다시 맞춤
   if not it then render_pick_page(driver, device); return end
