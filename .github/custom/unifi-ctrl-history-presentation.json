@@ -1,0 +1,114 @@
+{
+  "id": "__CAP_ID__",
+  "version": 1,
+  "dashboard": {
+    "states": [],
+    "actions": []
+  },
+  "detailView": [
+    {
+      "label": "재실 기록",
+      "displayType": "textField",
+      "textField": {
+        "value": "rowA.value",
+        "valueType": "string",
+        "command": "setText",
+        "argumentType": "string"
+      }
+    },
+    {
+      "label": "재실 기록",
+      "displayType": "textField",
+      "textField": {
+        "value": "rowB.value",
+        "valueType": "string",
+        "command": "setText",
+        "argumentType": "string"
+      }
+    },
+    {
+      "label": "재실 기록",
+      "displayType": "textField",
+      "textField": {
+        "value": "rowC.value",
+        "valueType": "string",
+        "command": "setText",
+        "argumentType": "string"
+      }
+    },
+    {
+      "label": "재실 기록",
+      "displayType": "textField",
+      "textField": {
+        "value": "rowD.value",
+        "valueType": "string",
+        "command": "setText",
+        "argumentType": "string"
+      }
+    },
+    {
+      "label": "재실 기록",
+      "displayType": "textField",
+      "textField": {
+        "value": "rowE.value",
+        "valueType": "string",
+        "command": "setText",
+        "argumentType": "string"
+      }
+    },
+    {
+      "label": "재실 기록",
+      "displayType": "textField",
+      "textField": {
+        "value": "rowF.value",
+        "valueType": "string",
+        "command": "setText",
+        "argumentType": "string"
+      }
+    },
+    {
+      "label": "재실 기록",
+      "displayType": "textField",
+      "textField": {
+        "value": "rowG.value",
+        "valueType": "string",
+        "command": "setText",
+        "argumentType": "string"
+      }
+    },
+    {
+      "label": "재실 기록",
+      "displayType": "textField",
+      "textField": {
+        "value": "rowH.value",
+        "valueType": "string",
+        "command": "setText",
+        "argumentType": "string"
+      }
+    },
+    {
+      "label": "재실 기록",
+      "displayType": "textField",
+      "textField": {
+        "value": "rowI.value",
+        "valueType": "string",
+        "command": "setText",
+        "argumentType": "string"
+      }
+    },
+    {
+      "label": "재실 기록",
+      "displayType": "textField",
+      "textField": {
+        "value": "rowJ.value",
+        "valueType": "string",
+        "command": "setText",
+        "argumentType": "string"
+      }
+    }
+  ],
+  "automation": {
+    "conditions": [],
+    "actions": []
+  }
+}

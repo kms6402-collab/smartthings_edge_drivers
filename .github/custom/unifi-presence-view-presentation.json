@@ -1,0 +1,70 @@
+{
+  "id": "__CAP_ID__",
+  "version": 1,
+  "dashboard": {
+    "states": [
+      {
+        "label": "{{presence.value}}",
+        "alternatives": [
+          {
+            "key": "present",
+            "value": "재실 감지됨",
+            "type": "active"
+          },
+          {
+            "key": "away",
+            "value": "외출 감지됨",
+            "type": "inactive"
+          }
+        ]
+      }
+    ],
+    "actions": []
+  },
+  "detailView": [
+    {
+      "label": "재실 상태",
+      "displayType": "textField",
+      "textField": {
+        "value": "statusText.value",
+        "valueType": "string",
+        "command": "setText",
+        "argumentType": "string"
+      }
+    },
+    {
+      "label": "최근 변경",
+      "displayType": "textField",
+      "textField": {
+        "value": "lastChanged.value",
+        "valueType": "string",
+        "command": "setText",
+        "argumentType": "string"
+      }
+    }
+  ],
+  "automation": {
+    "conditions": [
+      {
+        "label": "재실 상태",
+        "displayType": "list",
+        "list": {
+          "alternatives": [
+            {
+              "key": "present",
+              "value": "재실 감지됨",
+              "type": "active"
+            },
+            {
+              "key": "away",
+              "value": "외출 감지됨",
+              "type": "inactive"
+            }
+          ],
+          "value": "presence.value"
+        }
+      }
+    ],
+    "actions": []
+  }
+}

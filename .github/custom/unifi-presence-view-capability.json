@@ -1,13 +1,16 @@
 {
-  "name": "Unifi Controller Panel",
+  "name": "Unifi Presence View",
   "attributes": {
-    "clientList": {
+    "presence": {
       "schema": {
         "type": "object",
         "properties": {
           "value": {
             "type": "string",
-            "maxLength": 1500
+            "enum": [
+              "present",
+              "away"
+            ]
           }
         },
         "additionalProperties": false,
@@ -17,14 +20,13 @@
       },
       "enumCommands": []
     },
-    "pickNumber": {
+    "statusText": {
       "schema": {
         "type": "object",
         "properties": {
           "value": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 500
+            "type": "string",
+            "maxLength": 100
           }
         },
         "additionalProperties": false,
@@ -34,13 +36,13 @@
       },
       "enumCommands": []
     },
-    "pickResult": {
+    "lastChanged": {
       "schema": {
         "type": "object",
         "properties": {
           "value": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 100
           }
         },
         "additionalProperties": false,
@@ -52,20 +54,15 @@
     }
   },
   "commands": {
-    "loadClients": {
-      "name": "loadClients",
-      "arguments": []
-    },
-    "registerClient": {
-      "name": "registerClient",
+    "setText": {
+      "name": "setText",
       "arguments": [
         {
-          "name": "number",
+          "name": "text",
           "optional": false,
           "schema": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 500
+            "type": "string",
+            "maxLength": 100
           }
         }
       ]
