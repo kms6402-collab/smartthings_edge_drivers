@@ -2,7 +2,5 @@
 return {
   presence = "prepareclever10969.unifiPresenceView",
   status = "prepareclever10969.unifiCtrlStatus",
-  devices = "prepareclever10969.unifiCtrlDevices",
-  history = "prepareclever10969.unifiCtrlHistory",
-  clients = "prepareclever10969.unifiCtrlClients",
+  picker = "prepareclever10969.unifiCtrlPicker",
 }

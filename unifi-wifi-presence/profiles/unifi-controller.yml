@@ -4,11 +4,7 @@ components:
   capabilities:
   - id: prepareclever10969.unifiCtrlStatus
     version: 1
-  - id: prepareclever10969.unifiCtrlDevices
-    version: 1
-  - id: prepareclever10969.unifiCtrlHistory
-    version: 1
-  - id: prepareclever10969.unifiCtrlClients
+  - id: prepareclever10969.unifiCtrlPicker
     version: 1
   - id: refresh
     version: 1

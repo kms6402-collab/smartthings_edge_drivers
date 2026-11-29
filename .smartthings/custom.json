@@ -8,5 +8,6 @@
   "cap:ctrl-status": "prepareclever10969.unifiCtrlStatus",
   "cap:ctrl-devices": "prepareclever10969.unifiCtrlDevices",
   "cap:ctrl-history": "prepareclever10969.unifiCtrlHistory",
-  "cap:ctrl-clients": "prepareclever10969.unifiCtrlClients"
+  "cap:ctrl-clients": "prepareclever10969.unifiCtrlClients",
+  "cap:ctrl-picker": "prepareclever10969.unifiCtrlPicker"
 }
