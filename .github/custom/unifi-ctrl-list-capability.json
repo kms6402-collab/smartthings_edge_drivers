@@ -1,5 +1,5 @@
 {
-  "name": "Unifi Ctrl Picker",
+  "name": "Presence Devices",
   "attributes": {
     "info": {
       "schema": {
@@ -17,16 +17,29 @@
       },
       "enumCommands": []
     },
-    "rowA": {
+    "target": {
       "schema": {
         "type": "object",
         "properties": {
           "value": {
             "type": "string",
-            "enum": [
-              "on",
-              "off"
-            ]
+            "maxLength": 100
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "value"
+        ]
+      },
+      "enumCommands": []
+    },
+    "view": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "maxLength": 100
           }
         },
         "additionalProperties": false,
@@ -52,25 +65,6 @@
       },
       "enumCommands": []
     },
-    "rowB": {
-      "schema": {
-        "type": "object",
-        "properties": {
-          "value": {
-            "type": "string",
-            "enum": [
-              "on",
-              "off"
-            ]
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "value"
-        ]
-      },
-      "enumCommands": []
-    },
     "textB": {
       "schema": {
         "type": "object",
@@ -78,25 +72,6 @@
           "value": {
             "type": "string",
             "maxLength": 100
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "value"
-        ]
-      },
-      "enumCommands": []
-    },
-    "rowC": {
-      "schema": {
-        "type": "object",
-        "properties": {
-          "value": {
-            "type": "string",
-            "enum": [
-              "on",
-              "off"
-            ]
           }
         },
         "additionalProperties": false,
@@ -122,25 +97,6 @@
       },
       "enumCommands": []
     },
-    "rowD": {
-      "schema": {
-        "type": "object",
-        "properties": {
-          "value": {
-            "type": "string",
-            "enum": [
-              "on",
-              "off"
-            ]
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "value"
-        ]
-      },
-      "enumCommands": []
-    },
     "textD": {
       "schema": {
         "type": "object",
@@ -148,25 +104,6 @@
           "value": {
             "type": "string",
             "maxLength": 100
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "value"
-        ]
-      },
-      "enumCommands": []
-    },
-    "rowE": {
-      "schema": {
-        "type": "object",
-        "properties": {
-          "value": {
-            "type": "string",
-            "enum": [
-              "on",
-              "off"
-            ]
           }
         },
         "additionalProperties": false,
@@ -192,25 +129,6 @@
       },
       "enumCommands": []
     },
-    "rowF": {
-      "schema": {
-        "type": "object",
-        "properties": {
-          "value": {
-            "type": "string",
-            "enum": [
-              "on",
-              "off"
-            ]
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "value"
-        ]
-      },
-      "enumCommands": []
-    },
     "textF": {
       "schema": {
         "type": "object",
@@ -227,25 +145,6 @@
       },
       "enumCommands": []
     },
-    "rowG": {
-      "schema": {
-        "type": "object",
-        "properties": {
-          "value": {
-            "type": "string",
-            "enum": [
-              "on",
-              "off"
-            ]
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "value"
-        ]
-      },
-      "enumCommands": []
-    },
     "textG": {
       "schema": {
         "type": "object",
@@ -253,25 +152,6 @@
           "value": {
             "type": "string",
             "maxLength": 100
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "value"
-        ]
-      },
-      "enumCommands": []
-    },
-    "rowH": {
-      "schema": {
-        "type": "object",
-        "properties": {
-          "value": {
-            "type": "string",
-            "enum": [
-              "on",
-              "off"
-            ]
           }
         },
         "additionalProperties": false,
@@ -307,68 +187,48 @@
       "name": "nextPage",
       "arguments": []
     },
-    "onA": {
-      "name": "onA",
+    "prevPage": {
+      "name": "prevPage",
       "arguments": []
     },
-    "offA": {
-      "name": "offA",
+    "nextTarget": {
+      "name": "nextTarget",
       "arguments": []
     },
-    "onB": {
-      "name": "onB",
+    "toggleView": {
+      "name": "toggleView",
       "arguments": []
     },
-    "offB": {
-      "name": "offB",
+    "toggleA": {
+      "name": "toggleA",
       "arguments": []
     },
-    "onC": {
-      "name": "onC",
+    "toggleB": {
+      "name": "toggleB",
       "arguments": []
     },
-    "offC": {
-      "name": "offC",
+    "toggleC": {
+      "name": "toggleC",
       "arguments": []
     },
-    "onD": {
-      "name": "onD",
+    "toggleD": {
+      "name": "toggleD",
       "arguments": []
     },
-    "offD": {
-      "name": "offD",
+    "toggleE": {
+      "name": "toggleE",
       "arguments": []
     },
-    "onE": {
-      "name": "onE",
+    "toggleF": {
+      "name": "toggleF",
       "arguments": []
     },
-    "offE": {
-      "name": "offE",
+    "toggleG": {
+      "name": "toggleG",
       "arguments": []
     },
-    "onF": {
-      "name": "onF",
-      "arguments": []
-    },
-    "offF": {
-      "name": "offF",
-      "arguments": []
-    },
-    "onG": {
-      "name": "onG",
-      "arguments": []
-    },
-    "offG": {
-      "name": "offG",
-      "arguments": []
-    },
-    "onH": {
-      "name": "onH",
-      "arguments": []
-    },
-    "offH": {
-      "name": "offH",
+    "toggleH": {
+      "name": "toggleH",
       "arguments": []
     }
   }

@@ -23,13 +23,6 @@
       "state": {
         "label": "{{connection.value}}"
       }
-    },
-    {
-      "label": "최근 이벤트",
-      "displayType": "state",
-      "state": {
-        "label": "{{lastEvent.value}}"
-      }
     }
   ],
   "automation": {

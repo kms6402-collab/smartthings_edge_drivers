@@ -42,6 +42,8 @@ local polling    = {}  -- [parent.id] = 조회 시작 시각 (중복 조회 방�
 local fail_count = {}  -- [parent.id] = 연속 실패 횟수
 local first_fail = {}  -- [parent.id] = 연속 실패가 시작된 시각
 local last_found = {}  -- [parent.id] = 마지막 조회 결과 { [mac] = info }
+local cur_interval = {} -- [parent.id] = 현재 조회 주기(초)
+local FAST_INTERVAL = 5 -- 외출자가 있을 때 조회 주기 (귀가를 빨리 감지)
 
 ---------------------------------------------------------------------------
 -- 유틸
@@ -138,7 +140,7 @@ end
 -- 커스텀 capability (배포 워크플로가 custom_ids.lua 생성)
 --   presence : 재실 장치   (presence, statusText, lastChanged)
 --   status   : 컨트롤러 현황 (summary, connection, lastEvent)
---   picker   : 단말 목록 토글 (info, rowA~H(on/off), textA~H / onA~H, offA~H, nextPage, refreshList)
+--   list     : 단말 목록 (info, target, view, textA~H / toggleA~H, nextPage, prevPage, nextTarget, toggleView, refreshList)
 ---------------------------------------------------------------------------
 local CUSTOM_IDS = {}
 do
@@ -149,7 +151,7 @@ local CAP = {}   -- 실행 중 불러온 capability 객체
 
 -- 커스텀 capability 는 드라이버 실행 중(코루틴 안)에 불러와야 정의를 제대로 받는다.
 -- 정의를 못 받으면 라이브러리가 빈 껍데기(placeholder)를 돌려주므로, 속성이 실제로 있는지 확인한다.
-local PROBE = { presence = "statusText", status = "summary", picker = "info" }
+local PROBE = { presence = "statusText", status = "summary", list = "info" }
 local function ensure_caps()
   for key, probe in pairs(PROBE) do
     local id = CUSTOM_IDS[key]
@@ -167,15 +169,14 @@ local function ensure_caps()
 end
 
 -- 커스텀 속성 emit (실패해도 드라이버는 계속 동작)
-local function emit_attr(device, cap, attr, value, force)
+local function emit_attr(device, cap, attr, value, force, hidden)
   if not cap then return end
   if type(value) == "string" then value = utf8_cut(value, 100) end
   local ok, err = pcall(function()
-    if force then
-      device:emit_event(cap[attr](value, { state_change = true }))
-    else
-      device:emit_event(cap[attr](value))
-    end
+    local opts = {}
+    if force then opts.state_change = true end
+    if hidden then opts.visibility = { displayed = false } end   -- 기록(History) 탭에 안 남김
+    device:emit_event(cap[attr](value, opts))
   end)
   if not ok then log.warn(string.format("[UniFi] %s.%s 표시 실패: %s", device.label, attr, tostring(err))) end
 end
@@ -188,14 +189,14 @@ local function set_once(device, capkey, attr, value)
   local field = "shown_" .. capkey .. "_" .. attr
   if device:get_field(field) == value then return end
   device:set_field(field, value)
-  emit_attr(device, cap, attr, value)
+  emit_attr(device, cap, attr, value, false, true)
 end
 
 -- 화면 캐시를 비워 다음 갱신 때 모든 값을 다시 보내게 함
 local function clear_shown(device)
-  local attrs = { "statusText", "lastChanged", "summary", "connection", "lastEvent", "info" }
-  for _, r in ipairs(ROWS) do table.insert(attrs, "row" .. r); table.insert(attrs, "text" .. r) end
-  for _, capkey in ipairs({ "presence", "status", "picker" }) do
+  local attrs = { "statusText", "lastChanged", "summary", "connection", "lastEvent", "info", "target", "view" }
+  for _, r in ipairs(ROWS) do table.insert(attrs, "text" .. r) end
+  for _, capkey in ipairs({ "presence", "status", "list" }) do
     for _, attr in ipairs(attrs) do device:set_field("shown_" .. capkey .. "_" .. attr, nil) end
   end
 end
@@ -252,7 +253,7 @@ local function set_presence(device, present, reason)
   device:emit_event(present and capabilities.presenceSensor.presence.present()
                              or capabilities.presenceSensor.presence.not_present())
   device:set_field("shown_error", nil)
-  emit_attr(device, CAP.presence, "presence", want)
+  emit_attr(device, CAP.presence, "presence", want, false, true)
   render_child(device)
   return not std_ok
 end
@@ -603,30 +604,62 @@ local function ensure_online(driver, parent)
 end
 
 ---------------------------------------------------------------------------
--- 단말 목록 (토글: 켜면 등록, 끄면 해제)
---   등록된 단말이 먼저, 그다음 등록 안 된 무선 접속 단말. 8행씩 페이지.
---   행 문구: "78:3F:4D:87:AD:4C · 무석 아이폰 · 재실"
+-- 단말 목록 (행 스위치를 누르면 등록/해제)
+--   등록된 단말이 먼저, 그다음 등록 안 된 무선 단말. 8행씩 페이지.
+--   행 문구: "78:3F:4D:87:AD:4C" (줄바꿈) "[등록] 무석 아이폰 · 재실"
+--   등록 방식: '새 재실 장치' 또는 '기존 사람에 단말 추가'(아이폰+워치를 한 사람으로)
+--   보기: 휴대폰·워치·태블릿만 / 전체
 ---------------------------------------------------------------------------
+local MOBILE_WORDS = { "iphone", "ipad", "watch", "galaxy", "android", "pixel", "phone", "sm%-", "redmi",
+                       "oneplus", "xperia", "tablet" }
+local IOT_WORDS = { "lge", "webos", "lumi", "esp", "tuya", "shelly", "tasmota", "roborock", "xiaomi", "yeelight",
+                    "tv", "printer", "epson", "canon", "brother", "cam", "nest", "echo", "alexa", "chromecast",
+                    "sonos", "hue", "smartthings", "aqara", "broadlink", "dyson", "gateway", "hub", "plug",
+                    "bulb", "light", "air", "_open", "^mac$", "macbook", "imac", "desktop", "pc", "nas",
+                    "synology", "switch", "speaker", "homepod", "appletv", "boiler", "washer", "dryer" }
+
+-- 휴대폰·워치·태블릿으로 보이는 단말인지 (이름 키워드 → 무작위 MAC 여부)
+local function is_mobile(mac, name)
+  local n = tostring(name or ""):lower()
+  for _, w in ipairs(MOBILE_WORDS) do if n:find(w) then return true end end
+  for _, w in ipairs(IOT_WORDS) do if n:find(w) then return false end end
+  local b = tonumber(tostring(mac):sub(1, 2), 16) or 0
+  return (b & 2) == 2   -- 무작위(개인정보 보호) MAC 은 대부분 휴대폰·워치
+end
+
 local function display_name(driver, parent, e)
   local child = e.key and find_child(driver, parent, e.key)
   if child then return short_name(child.label) end
   return e.name or "이름 없음"
 end
 
+local function target_entry(parent)
+  local t = parent:get_field("reg_target")
+  if not t or t == "new" then return nil end
+  for _, e in ipairs(get_registry(parent)) do if e.key == t then return e end end
+  return nil
+end
+
+local function view_mode(parent) return parent:get_field("list_view") or "mobile" end
+
 -- 목록 스냅샷 만들기 (행 번호가 갑자기 바뀌지 않도록 버튼/등록 때만 새로 만듦)
 local function build_pick_list(driver, parent, keep_page)
   local items, seen = {}, {}
   for _, e in ipairs(get_registry(parent)) do
-    local mac = (e.macs or {})[1]
-    if mac then
-      table.insert(items, { mac = mac, key = e.key, more = #e.macs - 1 })
-      for _, m in ipairs(e.macs) do seen[m] = true end
+    for _, m in ipairs(e.macs or {}) do
+      table.insert(items, { mac = m })
+      seen[m] = true
     end
   end
-  local cands = {}
+  local only_mobile = view_mode(parent) == "mobile"
+  local cands, hidden = {}, 0
   for mac, info in pairs(last_found[parent.id] or {}) do
     if not seen[mac] and info.wireless ~= false then
-      table.insert(cands, { mac = mac, name = info.name or "" })
+      if only_mobile and not is_mobile(mac, info.name) then
+        hidden = hidden + 1
+      else
+        table.insert(cands, { mac = mac, name = info.name or "" })
+      end
     end
   end
   table.sort(cands, function(a, b)
@@ -636,44 +669,59 @@ local function build_pick_list(driver, parent, keep_page)
   end)
   for _, c in ipairs(cands) do table.insert(items, c) end
   set_json_field(parent, "picklist_json", items)
-  parent:set_field("picklist_time", now_text("%H:%M"), { persist = true })
+  parent:set_field("pick_hidden", hidden, { persist = true })
   if not keep_page then parent:set_field("pick_page", 1, { persist = true }) end
-  log.info(string.format("[UniFi] 단말 목록: 등록 %d · 후보 %d", #items - #cands, #cands))
+  log.info(string.format("[UniFi] 단말 목록: 등록 단말 %d · 후보 %d · 숨김 %d", #items - #cands, #cands, hidden))
 end
 
 local function render_pick_page(driver, parent)
-  if not CAP.picker then return end
+  if not CAP.list then return end
   local items = get_json_field(parent, "picklist_json")
   local pages = math.max(1, math.ceil(#items / PAGE_SIZE))
   local page = math.min(tonumber(parent:get_field("pick_page")) or 1, pages)
-  local reg_count = #get_registry(parent)
-  set_once(parent, "picker", "info", string.format("%d/%d쪽 · 등록 %d", page, pages, reg_count))
+  set_once(parent, "list", "info", string.format("%d/%d쪽 · 등록 %d명", page, pages, #get_registry(parent)))
+  local t = target_entry(parent)
+  set_once(parent, "list", "target", t and (display_name(driver, parent, t) .. "에 추가") or "새 재실 장치")
+  local hidden = tonumber(parent:get_field("pick_hidden")) or 0
+  set_once(parent, "list", "view", view_mode(parent) == "mobile"
+    and string.format("휴대폰만 (%d개 숨김)", hidden) or "전체 단말")
   local found = last_found[parent.id] or {}
   for i, r in ipairs(ROWS) do
     local it = items[(page - 1) * PAGE_SIZE + i]
-    local on, text = "off", "-"
+    local text = "-"
     if it then
       local e = registry_find_mac(parent, it.mac)
-      local name = e and display_name(driver, parent, e) or (it.name ~= "" and it.name or "이름 없음")
-      local uname = found[it.mac] and found[it.mac].name
-      if e and uname and uname ~= name then name = name .. " (" .. uname .. ")" end
-      text = mac_text(it.mac) .. " · " .. name
+      local uname = (found[it.mac] and found[it.mac].name) or (e and e.names and e.names[it.mac])
+                    or (it.name ~= "" and it.name) or nil
+      local line2
       if e then
-        on = "on"
+        local owner = display_name(driver, parent, e)
+        line2 = "[등록] " .. owner
+        if uname and uname ~= owner then line2 = line2 .. " · " .. uname end
         local child = find_child(driver, parent, e.key)
-        if child then text = text .. " · " .. SHORT[current_presence(child) == "present"] end
-        if (it.more or 0) > 0 then text = text .. string.format(" 외 %d", it.more) end
+        if child then line2 = line2 .. " · " .. SHORT[current_presence(child) == "present"] end
+        if not found[it.mac] then line2 = line2 .. " (미접속)" end
+      else
+        line2 = uname or "이름 없음"
       end
+      text = mac_text(it.mac) .. "\n" .. line2
     end
-    set_once(parent, "picker", "text" .. r, text)
-    set_once(parent, "picker", "row" .. r, on)
+    set_once(parent, "list", "text" .. r, text)
   end
 end
 
 ---------------------------------------------------------------------------
 -- 조회(폴링)
 ---------------------------------------------------------------------------
-local function poll(driver, parent)
+local poll
+
+local function set_timer(driver, parent, interval)
+  if timers[parent.id] then parent.thread:cancel_timer(timers[parent.id]) end
+  timers[parent.id] = parent.thread:call_on_schedule(interval, function() poll(driver, parent) end, "unifi-poll")
+  cur_interval[parent.id] = interval
+end
+
+function poll(driver, parent)
   ensure_caps()
   if polling[parent.id] and (os.time() - polling[parent.id]) < 60 then
     log.debug("[UniFi] 이전 조회 진행 중 → 건너뜀")
@@ -776,6 +824,17 @@ local function poll(driver, parent)
 
   set_once(parent, "status", "summary", string.format("재실 %d / %d명", present_count, #results))
   render_pick_page(driver, parent)   -- 등록 단말의 재실/외출 문구 갱신
+
+  -- 외출자가 있으면 짧은 주기로 조회해 귀가를 빨리 감지
+  if found then
+    local base = tonumber(pref(parent, "pollInterval", 15)) or 15
+    local want = base
+    if pref(parent, "fastPoll", true) and present_count < #results then want = math.min(base, FAST_INTERVAL) end
+    if want ~= cur_interval[parent.id] then
+      log.info(string.format("[UniFi] 조회 주기 %d초 (외출 %d명)", want, #results - present_count))
+      set_timer(driver, parent, want)
+    end
+  end
 end
 
 local function schedule(driver, parent)
@@ -783,8 +842,7 @@ local function schedule(driver, parent)
     parent.thread:cancel_timer(timers[parent.id])
     timers[parent.id] = nil
   end
-  local interval = tonumber(pref(parent, "pollInterval", 15)) or 15
-  timers[parent.id] = parent.thread:call_on_schedule(interval, function() poll(driver, parent) end, "unifi-poll")
+  set_timer(driver, parent, tonumber(pref(parent, "pollInterval", 15)) or 15)
   parent.thread:call_with_delay(2, function()
     poll(driver, parent)
     build_pick_list(driver, parent, true)
@@ -798,6 +856,7 @@ local function reset_runtime(parent)
   useClassicWithKey[parent.id] = nil
   fail_count[parent.id] = nil
   first_fail[parent.id] = nil
+  cur_interval[parent.id] = nil
 end
 
 ---------------------------------------------------------------------------
@@ -923,57 +982,113 @@ end
 -- (예전 화면용) 입력 명령은 무시
 local function set_text_handler(driver, device, command) end
 
+local function relist(driver, device, keep_page)
+  build_pick_list(driver, device, keep_page)
+  render_pick_page(driver, device)
+end
+
 -- [목록 새로고침]
 local function refresh_list_handler(driver, device, command)
   ensure_caps()
   poll(driver, device)
-  build_pick_list(driver, device, false)
-  render_pick_page(driver, device)
+  relist(driver, device, false)
 end
 
--- [다음 목록 보기]
-local function next_page_handler(driver, device, command)
+-- [다음 목록] / [이전 목록]
+local function move_page(driver, device, step)
   ensure_caps()
   local items = get_json_field(device, "picklist_json")
   local pages = math.max(1, math.ceil(#items / PAGE_SIZE))
-  local page = (tonumber(device:get_field("pick_page")) or 1) % pages + 1
+  local page = ((tonumber(device:get_field("pick_page")) or 1) - 1 + step) % pages + 1
   device:set_field("pick_page", page, { persist = true })
+  log.info(string.format("[UniFi] 단말 목록 %d/%d쪽", page, pages))
   render_pick_page(driver, device)
 end
 
--- 행 토글: 켜면 등록, 끄면 해제(재실 장치 삭제)
-local function toggle_row(driver, device, r, want_on)
+-- [등록 방식 바꾸기] 새 재실 장치 → 사람1에 추가 → 사람2에 추가 → …
+local function next_target_handler(driver, device, command)
+  ensure_caps()
+  local opts = { "new" }
+  for _, e in ipairs(get_registry(device)) do table.insert(opts, e.key) end
+  local cur, idx = device:get_field("reg_target") or "new", 1
+  for i, k in ipairs(opts) do if k == cur then idx = i end end
+  device:set_field("reg_target", opts[idx % #opts + 1], { persist = true })
+  render_pick_page(driver, device)
+end
+
+-- [보기 전환] 휴대폰만 ↔ 전체
+local function toggle_view_handler(driver, device, command)
+  ensure_caps()
+  device:set_field("list_view", view_mode(device) == "mobile" and "all" or "mobile", { persist = true })
+  relist(driver, device, false)
+end
+
+-- 행 스위치: 등록 안 된 단말이면 등록, 등록된 단말이면 해제
+local function toggle_row(driver, device, r)
   ensure_caps()
   local items = get_json_field(device, "picklist_json")
   local page = tonumber(device:get_field("pick_page")) or 1
   local it = items[(page - 1) * PAGE_SIZE + (string.byte(r) - 64)]
-  if not it then
-    device:set_field("shown_picker_row" .. r, nil)
-    render_pick_page(driver, device)
-    return
-  end
+  device:set_field("shown_list_text" .. r, nil)   -- 앱 표시를 실제 값으로 다시 맞춤
+  if not it then render_pick_page(driver, device); return end
+
+  local info = (last_found[device.id] or {})[it.mac] or {}
+  local uname = (info.name and info.name ~= "") and info.name or ("단말 " .. mac_text(it.mac):sub(-8))
+  local reg = get_registry(device)
   local e = registry_find_mac(device, it.mac)
-  if want_on and not e then
-    local info = (last_found[device.id] or {})[it.mac] or {}
-    local name = (info.name and info.name ~= "") and info.name or ("단말 " .. mac_text(it.mac):sub(-8))
-    local reg = get_registry(device)
-    table.insert(reg, { key = REG_PREFIX .. it.mac, macs = { it.mac }, name = name })
-    save_registry(device, reg)
-    log.info(string.format("[UniFi] 재실 단말 등록: %s (%s)", name, it.mac))
-    add_history(device, name .. " 등록")
-    create_child(driver, device, REG_PREFIX .. it.mac, "재실 - " .. name)
-  elseif not want_on and e then
-    local child = find_child(driver, device, e.key)
-    local name = child and short_name(child.label) or e.name
-    registry_remove_key(device, e.key)
-    log.info(string.format("[UniFi] 재실 단말 해제: %s (%s)", tostring(name), it.mac))
-    add_history(device, tostring(name) .. " 등록 해제")
-    if child then driver:try_delete_device(child.id) end
+
+  if e then
+    for i, x in ipairs(reg) do
+      if x.key == e.key then
+        local rest = {}
+        for _, m in ipairs(x.macs or {}) do if m ~= it.mac then table.insert(rest, m) end end
+        local child = find_child(driver, device, x.key)
+        local owner = child and short_name(child.label) or x.name
+        if #rest == 0 then
+          table.remove(reg, i)
+          save_registry(device, reg)
+          if device:get_field("reg_target") == x.key then device:set_field("reg_target", "new", { persist = true }) end
+          log.info(string.format("[UniFi] 재실 단말 해제: %s (%s)", tostring(owner), it.mac))
+          add_history(device, tostring(owner) .. " 등록 해제")
+          if child then driver:try_delete_device(child.id) end
+        else
+          x.macs = rest
+          if x.names then x.names[it.mac] = nil end
+          save_registry(device, reg)
+          log.info(string.format("[UniFi] %s 에서 단말 제거: %s", tostring(owner), it.mac))
+          add_history(device, tostring(owner) .. " 단말 제거 " .. mac_text(it.mac):sub(-5))
+        end
+        break
+      end
+    end
+  else
+    local t = target_entry(device)
+    if t then
+      for _, x in ipairs(reg) do
+        if x.key == t.key then
+          table.insert(x.macs, it.mac)
+          x.names = x.names or {}
+          x.names[it.mac] = uname
+        end
+      end
+      save_registry(device, reg)
+      local owner = display_name(driver, device, t)
+      log.info(string.format("[UniFi] %s 에 단말 추가: %s (%s)", owner, uname, it.mac))
+      add_history(device, owner .. " 에 " .. uname .. " 추가")
+    else
+      local key, n = REG_PREFIX .. it.mac, 1
+      local used = {}
+      for _, x in ipairs(reg) do used[x.key] = true end
+      while used[key] do n = n + 1; key = REG_PREFIX .. it.mac .. "#" .. n end
+      table.insert(reg, { key = key, macs = { it.mac }, name = uname, names = { [it.mac] = uname } })
+      save_registry(device, reg)
+      log.info(string.format("[UniFi] 재실 단말 등록: %s (%s)", uname, it.mac))
+      add_history(device, uname .. " 등록")
+      create_child(driver, device, key, "재실 - " .. uname)
+    end
   end
-  build_pick_list(driver, device, true)
-  device:set_field("shown_picker_row" .. r, nil)   -- 앱의 토글 상태를 실제 값으로 다시 맞춤
-  render_pick_page(driver, device)
-  poll(driver, device)   -- 재실 현황 숫자 즉시 갱신
+  relist(driver, device, true)
+  poll(driver, device)   -- 재실 현황 즉시 갱신
 end
 
 ---------------------------------------------------------------------------
@@ -985,13 +1100,18 @@ local capability_handlers = {
 for _, key in ipairs({ "presence", "status" }) do
   if CUSTOM_IDS[key] then capability_handlers[CUSTOM_IDS[key]] = { setText = set_text_handler } end
 end
-if CUSTOM_IDS.picker then
-  local h = { refreshList = refresh_list_handler, nextPage = next_page_handler }
+if CUSTOM_IDS.list then
+  local h = {
+    refreshList = refresh_list_handler,
+    nextPage    = function(driver, device) move_page(driver, device, 1) end,
+    prevPage    = function(driver, device) move_page(driver, device, -1) end,
+    nextTarget  = next_target_handler,
+    toggleView  = toggle_view_handler,
+  }
   for _, r in ipairs(ROWS) do
-    h["on" .. r]  = function(driver, device, command) toggle_row(driver, device, r, true) end
-    h["off" .. r] = function(driver, device, command) toggle_row(driver, device, r, false) end
+    h["toggle" .. r] = function(driver, device, command) toggle_row(driver, device, r) end
   end
-  capability_handlers[CUSTOM_IDS.picker] = h
+  capability_handlers[CUSTOM_IDS.list] = h
 end
 
 local unifi_driver = Driver("unifi-wifi-presence", {

@@ -7,7 +7,7 @@
   },
   "detailView": [
     {
-      "label": "단말 목록",
+      "label": "단말 목록 (누르면 등록/해제)",
       "displayType": "state",
       "state": {
         "label": "{{info.value}}"
@@ -18,15 +18,14 @@
       "displayType": "toggleSwitch",
       "toggleSwitch": {
         "command": {
-          "on": "onA",
-          "off": "offA"
+          "on": "toggleA",
+          "off": "toggleA"
         },
         "state": {
-          "value": "rowA.value",
+          "value": "textA.value",
           "valueType": "string",
-          "on": "on",
-          "off": "off",
-          "label": "{{textA.value}}"
+          "on": "__on__",
+          "off": "__off__"
         }
       }
     },
@@ -35,15 +34,14 @@
       "displayType": "toggleSwitch",
       "toggleSwitch": {
         "command": {
-          "on": "onB",
-          "off": "offB"
+          "on": "toggleB",
+          "off": "toggleB"
         },
         "state": {
-          "value": "rowB.value",
+          "value": "textB.value",
           "valueType": "string",
-          "on": "on",
-          "off": "off",
-          "label": "{{textB.value}}"
+          "on": "__on__",
+          "off": "__off__"
         }
       }
     },
@@ -52,15 +50,14 @@
       "displayType": "toggleSwitch",
       "toggleSwitch": {
         "command": {
-          "on": "onC",
-          "off": "offC"
+          "on": "toggleC",
+          "off": "toggleC"
         },
         "state": {
-          "value": "rowC.value",
+          "value": "textC.value",
           "valueType": "string",
-          "on": "on",
-          "off": "off",
-          "label": "{{textC.value}}"
+          "on": "__on__",
+          "off": "__off__"
         }
       }
     },
@@ -69,15 +66,14 @@
       "displayType": "toggleSwitch",
       "toggleSwitch": {
         "command": {
-          "on": "onD",
-          "off": "offD"
+          "on": "toggleD",
+          "off": "toggleD"
         },
         "state": {
-          "value": "rowD.value",
+          "value": "textD.value",
           "valueType": "string",
-          "on": "on",
-          "off": "off",
-          "label": "{{textD.value}}"
+          "on": "__on__",
+          "off": "__off__"
         }
       }
     },
@@ -86,15 +82,14 @@
       "displayType": "toggleSwitch",
       "toggleSwitch": {
         "command": {
-          "on": "onE",
-          "off": "offE"
+          "on": "toggleE",
+          "off": "toggleE"
         },
         "state": {
-          "value": "rowE.value",
+          "value": "textE.value",
           "valueType": "string",
-          "on": "on",
-          "off": "off",
-          "label": "{{textE.value}}"
+          "on": "__on__",
+          "off": "__off__"
         }
       }
     },
@@ -103,15 +98,14 @@
       "displayType": "toggleSwitch",
       "toggleSwitch": {
         "command": {
-          "on": "onF",
-          "off": "offF"
+          "on": "toggleF",
+          "off": "toggleF"
         },
         "state": {
-          "value": "rowF.value",
+          "value": "textF.value",
           "valueType": "string",
-          "on": "on",
-          "off": "off",
-          "label": "{{textF.value}}"
+          "on": "__on__",
+          "off": "__off__"
         }
       }
     },
@@ -120,15 +114,14 @@
       "displayType": "toggleSwitch",
       "toggleSwitch": {
         "command": {
-          "on": "onG",
-          "off": "offG"
+          "on": "toggleG",
+          "off": "toggleG"
         },
         "state": {
-          "value": "rowG.value",
+          "value": "textG.value",
           "valueType": "string",
-          "on": "on",
-          "off": "off",
-          "label": "{{textG.value}}"
+          "on": "__on__",
+          "off": "__off__"
         }
       }
     },
@@ -137,23 +130,57 @@
       "displayType": "toggleSwitch",
       "toggleSwitch": {
         "command": {
-          "on": "onH",
-          "off": "offH"
+          "on": "toggleH",
+          "off": "toggleH"
         },
         "state": {
-          "value": "rowH.value",
+          "value": "textH.value",
           "valueType": "string",
-          "on": "on",
-          "off": "off",
-          "label": "{{textH.value}}"
+          "on": "__on__",
+          "off": "__off__"
         }
       }
     },
     {
-      "label": "다음 목록 보기",
+      "label": "다음 목록",
       "displayType": "pushButton",
       "pushButton": {
         "command": "nextPage"
+      }
+    },
+    {
+      "label": "이전 목록",
+      "displayType": "pushButton",
+      "pushButton": {
+        "command": "prevPage"
+      }
+    },
+    {
+      "label": "등록 방식",
+      "displayType": "state",
+      "state": {
+        "label": "{{target.value}}"
+      }
+    },
+    {
+      "label": "등록 방식 바꾸기 (새 장치 / 기존 사람에 추가)",
+      "displayType": "pushButton",
+      "pushButton": {
+        "command": "nextTarget"
+      }
+    },
+    {
+      "label": "목록 보기",
+      "displayType": "state",
+      "state": {
+        "label": "{{view.value}}"
+      }
+    },
+    {
+      "label": "보기 전환 (휴대폰만 / 전체)",
+      "displayType": "pushButton",
+      "pushButton": {
+        "command": "toggleView"
       }
     },
     {

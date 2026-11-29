@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # UniFi 재실 드라이버용 커스텀 Capability 및 화면 구성 준비
 #  - 재실 장치 : presence-view (+ device-config vid)
-#  - 컨트롤러   : ctrl-status(현황) / ctrl-picker(단말 목록 토글) (vid 없이 기본 화면 → 설정 화면 유지)
+#  - 컨트롤러   : ctrl-status(현황) / ctrl-list(단말 목록) (vid 없이 기본 화면 → 설정 화면 유지)
 # 최초 1회 capability 생성, 매번 presentation 갱신 → 프로필/루아 ID 파일 갱신
 set -euo pipefail
 : "${ST_TOKEN:?}"
@@ -46,7 +46,7 @@ ensure_cap() {
 
 PRESENCE="$(ensure_cap presence-view)";  echo "✔ 재실 장치: $PRESENCE"
 STATUS="$(ensure_cap ctrl-status)";      echo "✔ 컨트롤러 현황: $STATUS"
-PICKER="$(ensure_cap ctrl-picker)";      echo "✔ 컨트롤러 단말 목록(토글): $PICKER"
+LIST="$(ensure_cap ctrl-list)";          echo "✔ 컨트롤러 단말 목록: $LIST"
 
 # 재실 장치 device config → vid
 echo "▶ device config(vid) 생성"
@@ -59,25 +59,25 @@ jq --arg v "$VID" --arg m "$MNMN" '.presenceVid = $v | .mnmn = $m' "$STATE" > "$
 echo "✔ vid: $VID ($MNMN)"
 
 # 프로필/루아 반영
-python3 - "$DRIVER" "$VID" "$MNMN" "$PRESENCE" "$STATUS" "$PICKER" <<'PY'
+python3 - "$DRIVER" "$VID" "$MNMN" "$PRESENCE" "$STATUS" "$LIST" <<'PY'
 import sys, yaml
-drv, vid, mnmn, presence, status, picker = sys.argv[1:7]
+drv, vid, mnmn, presence, status, devlist = sys.argv[1:7]
 
 def set_caps(path, cap_ids, metadata=None):
     prof = yaml.safe_load(open(path, encoding="utf-8"))
     caps = [c for c in prof["components"][0]["capabilities"] if "." not in c["id"]]  # 이전 커스텀 제거
     prof["components"][0]["capabilities"] = [{"id": c, "version": 1} for c in cap_ids] + caps
     if metadata:
-        prof["metadata"] = metadata
+        prof["metadata"] = {**(prof.get("metadata") or {}), **metadata}  # ocfDeviceType 등 유지
     with open(path, "w", encoding="utf-8") as f:
         yaml.safe_dump(prof, f, allow_unicode=True, sort_keys=False)
 
 set_caps(f"{drv}/profiles/unifi-presence.yml", [presence], {"mnmn": mnmn, "vid": vid})
-set_caps(f"{drv}/profiles/unifi-controller.yml", [status, picker])
+set_caps(f"{drv}/profiles/unifi-controller.yml", [status, devlist])
 with open(f"{drv}/src/custom_ids.lua", "w", encoding="utf-8") as f:
     f.write("-- 자동 생성 파일 (.github/scripts/setup_custom.sh)\n")
     f.write("return {\n")
-    for k, v in [("presence", presence), ("status", status), ("picker", picker)]:
+    for k, v in [("presence", presence), ("status", status), ("list", devlist)]:
         f.write(f'  {k} = "{v}",\n')
     f.write("}\n")
 print("profiles / custom_ids.lua updated")

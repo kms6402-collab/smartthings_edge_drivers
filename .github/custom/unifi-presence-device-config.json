@@ -4,7 +4,7 @@
     "states": [
       {
         "component": "main",
-        "capability": "__CAP_ID__",
+        "capability": "presenceSensor",
         "version": 1
       }
     ],
@@ -13,12 +13,22 @@
   "detailView": [
     {
       "component": "main",
+      "capability": "presenceSensor",
+      "version": 1
+    },
+    {
+      "component": "main",
       "capability": "__CAP_ID__",
       "version": 1
     }
   ],
   "automation": {
     "conditions": [
+      {
+        "component": "main",
+        "capability": "presenceSensor",
+        "version": 1
+      },
       {
         "component": "main",
         "capability": "__CAP_ID__",

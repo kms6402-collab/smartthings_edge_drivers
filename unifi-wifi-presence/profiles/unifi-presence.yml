@@ -13,3 +13,4 @@ components:
 metadata:
   mnmn: SmartThingsCommunity
   vid: 11c7e088-b413-3f84-aea6-572bac873672
+  ocfDeviceType: x.com.st.d.sensor.presence
