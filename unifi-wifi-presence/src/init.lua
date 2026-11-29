@@ -913,8 +913,10 @@ local PAGE_HTML = [==[<!doctype html>
 :root{--bg:#f4f5f7;--card:#fff;--fg:#16181d;--sub:#6b7280;--line:#e5e7eb;--accent:#2f6bff;--home:#14935a;--away:#9aa0a8}
 @media (prefers-color-scheme:dark){:root{--bg:#0e0f12;--card:#1a1c21;--fg:#eceef2;--sub:#9096a0;--line:#2a2d34;--accent:#5b8cff;--home:#38c07f;--away:#6b7079}}
 *{box-sizing:border-box}
+html,body{overflow-x:hidden}
 body{margin:0;background:var(--bg);color:var(--fg);font:9pt/1.45 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:14px 12px calc(28px + env(safe-area-inset-bottom))}
-main{max-width:560px;margin:0 auto}
+main{max-width:560px;margin:0 auto;width:100%}
+.hint{color:var(--sub);font-size:8pt;margin:-2px 0 6px}
 header{display:flex;align-items:baseline;justify-content:space-between;margin:2px 2px 12px}
 h1{font-size:11pt;margin:0;font-weight:650}
 .meta{color:var(--sub)}
@@ -924,11 +926,11 @@ h1{font-size:11pt;margin:0;font-weight:650}
 .card h2+.row,.person .row:first-child{border-top:0}
 .row label{display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer}
 input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);flex:none;margin:0}
-.txt{min-width:0}
+.txt{min-width:0;overflow:hidden}
 .mac{font:9pt ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.2px}
 .name{color:var(--sub);font-size:8pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .person{padding:6px 0 4px;border-top:1px solid var(--line)}
-.card h2+.person{border-top:0}
+.card .hint+.person{border-top:0}
 .phead{display:flex;align-items:center;justify-content:space-between;padding:4px 0 0}
 .pname{font-weight:600;font-size:9pt;background:none;border:0;color:var(--fg);padding:0;font:inherit;font-weight:600;cursor:pointer;text-align:left}
 .badge{font-size:8pt;padding:1px 8px;border-radius:999px;color:#fff;background:var(--away)}
@@ -953,8 +955,8 @@ select,button.small{font:inherit;color:var(--fg);background:var(--bg);border:1px
 <div><span>재실 현황</span><b id="summary">-</b></div>
 <div><span>연결</span><b id="conn">-</b></div>
 </div></section>
-<section class="card" id="people"><h2>등록된 사람 <span class="meta">이름을 누르면 변경 · 체크 해제 = 등록 해제</span></h2></section>
-<section class="card"><h2>접속 중인 단말 <span class="seg"><button id="vMobile" class="on">휴대폰만</button><button id="vAll">전체</button></span></h2>
+<section class="card" id="people"><h2>등록된 사람</h2><div class="hint">이름을 누르면 이름 변경 · 체크를 풀면 등록 해제</div></section>
+<section class="card"><h2>접속 중인 단말<span class="seg"><button id="vMobile" class="on">휴대폰만</button><button id="vAll">전체</button></span></h2>
 <div class="tools"><span class="meta">체크하면 등록:</span><select id="target"></select><button class="small" id="refresh">새로고침</button></div>
 <div id="clients"></div></section>
 <section class="card" id="history"><h2>최근 기록</h2></section>
@@ -972,7 +974,7 @@ function render(){
  $("meta").textContent=`v${S.version} · ${S.time} 기준`;
  $("summary").textContent=S.summary||"-";$("conn").textContent=S.connection||"-";
  const people=arr(S.people);
- $("people").innerHTML=$("people").firstElementChild.outerHTML+(people.length?people.map(p=>`<div class="person"><div class="phead"><button class="pname" data-key="${esc(p.key)}" data-name="${esc(p.name)}">${esc(p.name)}</button><span class="badge ${p.present?"home":""}">${p.present?"재실":"외출"}</span></div>${arr(p.devices).map(d=>devRow(d,true,"un")).join("")}</div>`).join(""):'<div class="empty">아래 목록에서 단말을 체크해 등록하세요</div>');
+ $("people").innerHTML=$("people").firstElementChild.outerHTML+$("people").children[1].outerHTML+(people.length?people.map(p=>`<div class="person"><div class="phead"><button class="pname" data-key="${esc(p.key)}" data-name="${esc(p.name)}">${esc(p.name)}</button><span class="badge ${p.present?"home":""}">${p.present?"재실":"외출"}</span></div>${arr(p.devices).map(d=>devRow(d,true,"un")).join("")}</div>`).join(""):'<div class="empty">아래 목록에서 단말을 체크해 등록하세요</div>');
  const sel=$("target"),cur=sel.value||"new";
  sel.innerHTML='<option value="new">새 재실 장치로</option>'+people.map(p=>`<option value="${esc(p.key)}">${esc(p.name)}에 추가</option>`).join("");
  sel.value=[...sel.options].some(o=>o.value===cur)?cur:"new";
@@ -1115,6 +1117,9 @@ local function start_web(driver, parent)
   s:listen(16)
   local _, port = s:getsockname()
   web_ports[parent.id] = tonumber(port)
+  if saved and saved ~= tonumber(port) then
+    add_history(parent, "관리 페이지 주소 변경 → 포트 " .. tostring(port))
+  end
   parent:set_field("web_port", tonumber(port), { persist = true })
   log.info("[UniFi] 관리 페이지: " .. web_url(driver, parent))
   render_web_info(driver, parent)
