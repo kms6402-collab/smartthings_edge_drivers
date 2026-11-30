@@ -44,10 +44,12 @@ local first_fail = {}  -- [parent.id] = 연속 실패가 시작된 시각
 local last_found = {}  -- [parent.id] = 마지막 조회 결과 { [mac] = info }
 local cur_interval = {} -- [parent.id] = 현재 조회 주기(초)
 local FAST_INTERVAL = 5 -- 외출자가 있을 때 조회 주기 (귀가를 빨리 감지)
-local SECONDARY_GRACE = 1800 -- 보조 단말(워치 등)은 휴대폰이 이 시간(초) 안에 보였을 때만 재실 근거로 인정
+-- 보조 단말(워치 등)은 주 단말(휴대폰)이 '보조 단말 인정 시간'(설정, 분) 안에 보였을 때만 재실 근거로 인정
 local watchdogs  = {}  -- [parent.id] = 조회 감시 타이머
 local last_poll  = {}  -- [parent.id] = 마지막 조회 시작 시각
 local mac_seen   = {}  -- [parent.id] = { [mac] = 마지막으로 접속이 보인 시각 }
+local FETCH_LIMIT = 45  -- 조회 한 번의 최대 대기(초). 넘으면 이번 조회는 포기 (장치 스레드가 멈추지 않도록)
+local FAIL_AWAY_MIN = 600 -- 조회 실패로 외출 처리하기까지 최소 시간(초). 컨트롤러 재부팅·업데이트 중 오판 방지
 
 ---------------------------------------------------------------------------
 -- 유틸
@@ -76,6 +78,13 @@ end
 local function pref(device, name, default)
   local v = device.preferences and device.preferences[name]
   if v == nil then return default end
+  return v
+end
+
+-- 기본 조회 주기 (모두 재실일 때). 10초 미만 값은 기본값 15초로 (귀가 감지는 fastPoll 이 5초로 따로 처리)
+local function base_interval(device)
+  local v = tonumber(pref(device, "pollInterval", 15)) or 15
+  if v < 10 then v = 15 end
   return v
 end
 
@@ -229,12 +238,58 @@ local function migrate_change_text(device)
   end
 end
 
+-- 날짜 → 1970-01-01 기준 일수 (허브 시간대 설정과 무관하게 계산)
+local function days_from_civil(y, m, d)
+  y = (m <= 2) and (y - 1) or y
+  local era = y // 400
+  local yoe = y - era * 400
+  local doy = (153 * (m + (m > 2 and -3 or 9)) + 2) // 5 + d - 1
+  local doe = yoe * 365 + yoe // 4 - yoe // 100 + doy
+  return era * 146097 + doe - 719468
+end
+
+-- 예전 버전의 "MM-DD HH:MM" 문구만 있으면 변경 시각(초)을 거기서 복원
+local function change_ts(device)
+  local ts = tonumber(device:get_field("last_change_ts") or nil)
+  if ts then return ts end
+  local mo, d, h, mi = tostring(device:get_field("last_change_text") or ""):match("^(%d%d)%-(%d%d) (%d%d):(%d%d)")
+  if not mo then return nil end
+  local now = os.time()
+  local year = tonumber(os.date("!%Y", now + tz_offset_hours * 3600))
+  for _, y in ipairs({ year, year - 1 }) do
+    local t = days_from_civil(y, tonumber(mo), tonumber(d)) * 86400 + tonumber(h) * 3600 + tonumber(mi) * 60
+              - tz_offset_hours * 3600
+    if t <= now + 60 then
+      device:set_field("last_change_ts", t, { persist = true })
+      return t
+    end
+  end
+  return nil
+end
+
+-- 경과 시간: "35분째" / "1시간 4분째" / "2일 3시간째"
+local function elapsed_text(sec)
+  local m = math.max(0, sec) // 60
+  if m < 1 then return "1분 미만" end
+  if m < 60 then return m .. "분째" end
+  local h = m // 60
+  if h < 24 then return string.format("%d시간 %d분째", h, m % 60) end
+  return string.format("%d일 %d시간째", h // 24, h % 24)
+end
+
+-- 재실 장치 화면: "외출 · 08:17부터" / "1시간 4분째"
 local function render_child(device)
   migrate_change_text(device)
   local present = current_presence(device) == "present"
-  set_once(device, "presence", "statusText", LABEL[present])
+  local ts = change_ts(device)
+  local status = LABEL[present]
+  if ts then
+    local fmt = (os.date("!%m-%d", ts + tz_offset_hours * 3600) == now_text("%m-%d")) and "%H:%M" or "%m-%d %H:%M"
+    status = SHORT[present] .. " · " .. os.date("!" .. fmt, ts + tz_offset_hours * 3600) .. "부터"
+  end
+  set_once(device, "presence", "statusText", status)
   local err = device:get_field("shown_error")
-  set_once(device, "presence", "lastChanged", err and ("조회 실패") or (device:get_field("last_change_text") or "-"))
+  set_once(device, "presence", "lastChanged", err and "조회 실패" or (ts and elapsed_text(os.time() - ts) or "-"))
 end
 
 -- 재실/외출 반영. 실제로 상태가 바뀌었으면 true 반환
@@ -252,6 +307,7 @@ local function set_presence(device, present, reason)
     log.info(string.format("[재실 기록] %s : %s (%s)%s", device.label, LABEL[present], now_text(),
       reason and (" - " .. reason) or ""))
     device:set_field("last_change_text", now_text("%m-%d %H:%M"), { persist = true })
+    device:set_field("last_change_ts", os.time(), { persist = true })
   end
 
   device:emit_event(present and capabilities.presenceSensor.presence.present()
@@ -639,9 +695,11 @@ local function display_name(driver, parent, e)
   return "이름 없음"
 end
 
+local PRIMARY_MODE = "primary"   -- 등록 방식 '주 단말 지정': 등록된 단말 행을 누르면 그 사람의 기준 단말로
+
 local function target_entry(parent)
   local t = parent:get_field("reg_target")
-  if not t or t == "new" then return nil end
+  if not t or t == "new" or t == PRIMARY_MODE then return nil end
   for _, e in ipairs(get_registry(parent)) do if e.key == t then return e end end
   return nil
 end
@@ -690,7 +748,8 @@ local function render_pick_page(driver, parent)
   local page = math.min(tonumber(parent:get_field("pick_page") or nil) or 1, pages)
   set_once(parent, "list", "info", string.format("%d/%d쪽 · 등록 %d명 · v%s", page, pages, #get_registry(parent), VERSION))
   local t = target_entry(parent)
-  set_once(parent, "list", "target", t and (display_name(driver, parent, t) .. "에 추가") or "새 재실 장치")
+  local primary_mode = parent:get_field("reg_target") == PRIMARY_MODE
+  set_once(parent, "list", "target", primary_mode and "주 단말 지정" or (t and (display_name(driver, parent, t) .. "에 추가") or "새 재실 장치"))
   local hidden = tonumber(parent:get_field("pick_hidden") or nil) or 0
   set_once(parent, "list", "view", view_mode(parent) == "mobile"
     and string.format("휴대폰만 (%d개 숨김)", hidden) or "전체 단말")
@@ -707,7 +766,11 @@ local function render_pick_page(driver, parent)
         local owner = display_name(driver, parent, e)
         line2 = "[등록] " .. owner
         if uname and uname ~= owner then line2 = line2 .. " · " .. uname end
-        if (e.macs or {})[1] ~= it.mac then line2 = line2 .. " · 보조" end
+        if (e.macs or {})[1] ~= it.mac then
+          line2 = line2 .. (primary_mode and " · 보조 (누르면 주 단말로)" or " · 보조")
+        elseif primary_mode and #(e.macs or {}) > 1 then
+          line2 = line2 .. " · 주 단말"
+        end
         local child = find_child(driver, parent, e.key)
         if child then line2 = line2 .. " · " .. SHORT[current_presence(child) == "present"] end
         if not found[it.mac] then
@@ -715,7 +778,7 @@ local function render_pick_page(driver, parent)
           line2 = line2 .. (t and (" (미접속 " .. os.date("!%H:%M", t + tz_offset_hours * 3600) .. "부터)") or " (미접속)")
         end
         local c = confirm_until[parent.id]
-        if c and c.mac == it.mac and os.time() <= c.t then line2 = "한 번 더 누르면 등록 해제 (" .. owner .. ")" end
+        if not primary_mode and c and c.mac == it.mac and os.time() <= c.t then line2 = "한 번 더 누르면 등록 해제 (" .. owner .. ")" end
       else
         line2 = uname or "이름 없음"
       end
@@ -768,7 +831,21 @@ function poll(driver, parent)
   last_poll[parent.id] = os.time()
   tz_offset_hours = tonumber(pref(parent, "tzOffset", 9)) or 9
 
-  local ok, found, err, info = pcall(fetch_clients, parent)
+  -- 조회는 별도 작업으로 돌리고 최대 FETCH_LIMIT 초만 기다림 (응답이 멈춰도 다음 조회가 막히지 않게)
+  local tx, rx = cosock.channel.new()
+  cosock.spawn(function()
+    local r = table.pack(pcall(fetch_clients, parent))
+    pcall(function() tx:send(r) end)
+  end, "unifi-fetch")
+  rx:settimeout(FETCH_LIMIT)
+  local r = rx:receive()
+  local ok, found, err, info
+  if r then
+    ok, found, err, info = r[1], r[2], r[3], r[4]
+  else
+    ok, found, err = true, nil, "응답 없음(" .. FETCH_LIMIT .. "초 초과)"
+    sessions[parent.id] = nil
+  end
   polling[parent.id] = nil
   if not ok then found, err = nil, found end
 
@@ -791,8 +868,8 @@ function poll(driver, parent)
     set_connection(parent, "실패: " .. utf8_cut(msg, 20))
     for _, d in ipairs(children_of(driver, parent)) do show_error(d, msg) end
 
-    -- 감지할 수 없는 상태가 '외출 판정 지연' 이상 이어지면 외출 처리
-    if not (pref(parent, "failAway", true) and failing_for >= away_delay) then return end
+    -- 감지할 수 없는 상태가 '외출 판정 지연'(최소 10분) 이상 이어지면 외출 처리
+    if not (pref(parent, "failAway", true) and failing_for >= math.max(away_delay, FAIL_AWAY_MIN)) then return end
     for _, m in ipairs(list) do
       local child = find_child(driver, parent, m.key)
       if child then
@@ -821,7 +898,8 @@ function poll(driver, parent)
         local primary_on = primary ~= nil and found[primary] ~= nil
         if primary_on then child:set_field("primary_seen", now, { persist = true }) end
         local psince = now - (child:get_field("primary_seen") or 0)
-        local secondary_ok = psince < SECONDARY_GRACE
+        local grace_min = tonumber(pref(parent, "secondaryGrace", 30)) or 30
+        local secondary_ok = psince < grace_min * 60
         local why = "단말 접속"
         for i, mac in ipairs(m.macs) do
           local on = found[mac] ~= nil
@@ -831,9 +909,10 @@ function poll(driver, parent)
           elseif on and not primary_on then
             if secondary_ok then
               connected = true
-              why = string.format("보조 단말 접속 (휴대폰 %d분 전 확인)", psince // 60)
+              why = string.format("보조 단말 접속 (주 단말 %d분 전 확인)", psince // 60)
             else
-              why = "휴대폰 미접속 30분 넘음 → 보조 단말 무시"
+              why = grace_min > 0 and string.format("주 단말 미접속 %d분 넘음 → 보조 단말 무시", grace_min)
+                    or "보조 단말 인정 안 함(설정 0분)"
             end
           end
           table.insert(marks, mac .. (i > 1 and "(보조)" or "") .. (on and " 접속" or " 미접속"))
@@ -877,11 +956,12 @@ function poll(driver, parent)
   end
 
   set_once(parent, "status", "summary", string.format("재실 %d / %d명", present_count, #results))
+  for _, d in ipairs(children_of(driver, parent)) do render_child(d) end   -- 경과 시간 갱신 (분 단위로만 바뀜)
   render_pick_page(driver, parent)   -- 등록 단말의 재실/외출 문구 갱신
 
   -- 외출자가 있으면 짧은 주기로 조회해 귀가를 빨리 감지
   if found then
-    local base = tonumber(pref(parent, "pollInterval", 15)) or 15
+    local base = base_interval(parent)
     local want = base
     if pref(parent, "fastPoll", true) and present_count < #results then want = math.min(base, FAST_INTERVAL) end
     if want ~= cur_interval[parent.id] then
@@ -896,11 +976,12 @@ local function schedule(driver, parent)
     parent.thread:cancel_timer(timers[parent.id])
     timers[parent.id] = nil
   end
-  set_timer(driver, parent, tonumber(pref(parent, "pollInterval", 15)) or 15)
+  set_timer(driver, parent, base_interval(parent))
   -- 감시: 조회가 멈췄으면(타이머 소실 등) 다시 시작
-  if watchdogs[parent.id] then parent.thread:cancel_timer(watchdogs[parent.id]) end
-  watchdogs[parent.id] = parent.thread:call_on_schedule(60, function()
-    local base = tonumber(pref(parent, "pollInterval", 15)) or 15
+  --   장치 스레드가 멈춘 경우에도 동작하도록 드라이버 스레드에서 돌림
+  if watchdogs[parent.id] then driver:cancel_timer(watchdogs[parent.id]) end
+  watchdogs[parent.id] = driver:call_on_schedule(60, function()
+    local base = base_interval(parent)
     local idle = os.time() - (last_poll[parent.id] or 0)
     if idle > math.max(120, base * 4) then
       log.warn(string.format("[UniFi] 조회가 %d초 동안 없음 → 조회 재시작", idle))
@@ -1030,7 +1111,7 @@ local function device_removed(driver, device)
     timers[device.id] = nil
   end
   if watchdogs[device.id] then
-    device.thread:cancel_timer(watchdogs[device.id])
+    driver:cancel_timer(watchdogs[device.id])
     watchdogs[device.id] = nil
   end
   reset_runtime(device)
@@ -1080,7 +1161,12 @@ end
 local function next_target_handler(driver, device, command)
   ensure_caps()
   local opts = { "new" }
-  for _, e in ipairs(get_registry(device)) do table.insert(opts, e.key) end
+  local multi = false
+  for _, e in ipairs(get_registry(device)) do
+    table.insert(opts, e.key)
+    if #(e.macs or {}) > 1 then multi = true end
+  end
+  if multi then table.insert(opts, PRIMARY_MODE) end   -- 단말이 2개 이상인 사람이 있을 때만
   local cur, idx = device:get_field("reg_target") or "new", 1
   for i, k in ipairs(opts) do if k == cur then idx = i end end
   device:set_field("reg_target", opts[idx % #opts + 1], { persist = true })
@@ -1107,6 +1193,30 @@ local function toggle_row(driver, device, r)
   local uname = (info.name and info.name ~= "") and info.name or ("단말 " .. mac_text(it.mac):sub(-8))
   local reg = get_registry(device)
   local e = registry_find_mac(device, it.mac)
+
+  if device:get_field("reg_target") == PRIMARY_MODE then
+    -- 주 단말 지정: 등록된 보조 단말을 그 사람의 첫 번째(기준) 단말로 옮김. 등록 안 된 단말은 무시
+    if e and (e.macs or {})[1] ~= it.mac then
+      for _, x in ipairs(reg) do
+        if x.key == e.key then
+          local order = { it.mac }
+          for _, m in ipairs(x.macs or {}) do if m ~= it.mac then table.insert(order, m) end end
+          x.macs = order
+        end
+      end
+      save_registry(device, reg)
+      local child = find_child(driver, device, e.key)
+      if child and (last_found[device.id] or {})[it.mac] then child:set_field("primary_seen", os.time(), { persist = true }) end
+      local owner = display_name(driver, device, e)
+      log.info(string.format("[UniFi] %s 주 단말 변경: %s (%s)", owner, uname, it.mac))
+      add_history(device, owner .. " 주 단말 → " .. uname)
+      relist(driver, device, true)
+      poll(driver, device)
+    else
+      render_pick_page(driver, device)
+    end
+    return
+  end
 
   if e then
     -- 실수로 지우지 않도록: 10초 안에 한 번 더 눌러야 해제

@@ -30,7 +30,7 @@
       }
     },
     {
-      "label": "최근 변경",
+      "label": "경과 시간",
       "displayType": "state",
       "state": {
         "label": "{{lastChanged.value}}"

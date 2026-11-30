@@ -80,14 +80,14 @@ preferences:
     stringType: text
     default: default
 - name: pollInterval
-  title: 조회 주기(초)
+  title: 기본 조회 주기(초)
   required: true
   preferenceType: integer
   definition:
-    minimum: 5
+    minimum: 10
     maximum: 600
     default: 15
-  description: 짧을수록 빠르게 반영 (5~600초, 권장 10~15)
+  description: 모두 재실일 때의 조회 주기 (10~600초, 권장 15). 외출자가 있으면 아래 설정에 따라 5초마다 조회 (10 미만 값은 15로 처리)
 - name: awayDelay
   title: 외출 판정 지연(초)
   description: 연결이 끊긴 뒤 이 시간 동안 재접속이 없으면 외출 처리. 0이면 끊기는 즉시 외출 (휴대폰 절전 대비 300 권장)
@@ -96,7 +96,7 @@ preferences:
   definition:
     minimum: 0
     maximum: 3600
-    default: 180
+    default: 300
 - name: fastPoll
   title: 외출자 있을 때 5초마다 조회
   description: 외출 중인 사람이 있으면 5초마다 조회해 귀가를 빨리 감지
@@ -106,11 +106,20 @@ preferences:
     default: true
 - name: failAway
   title: 조회 실패 시 외출 처리
-  description: 컨트롤러 조회 실패가 외출 판정 지연 시간 이상 계속되면 외출로 표시
+  description: 컨트롤러 조회 실패가 외출 판정 지연 시간(최소 10분) 이상 계속되면 외출로 표시
   required: true
   preferenceType: boolean
   definition:
     default: true
+- name: secondaryGrace
+  title: 보조 단말 인정 시간(분)
+  description: 워치 등 보조 단말은 주 단말(휴대폰)이 이 시간 안에 보였을 때만 재실로 인정. 0이면 보조 단말 무시
+  required: true
+  preferenceType: integer
+  definition:
+    minimum: 0
+    maximum: 1440
+    default: 30
 - name: tzOffset
   title: 시간대 (UTC+시간)
   description: 기록 시각 표시용. 한국은 9

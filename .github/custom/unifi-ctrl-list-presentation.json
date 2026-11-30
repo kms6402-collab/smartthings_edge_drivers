@@ -163,7 +163,7 @@
       }
     },
     {
-      "label": "등록 방식 바꾸기 (새 장치 / 기존 사람에 추가)",
+      "label": "등록 방식 바꾸기 (새 장치 / 기존 사람에 추가 / 주 단말 지정)",
       "displayType": "pushButton",
       "pushButton": {
         "command": "nextTarget"
